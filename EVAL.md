@@ -30,3 +30,36 @@ What failed and why:
 - The LLM brain should fix #8–#10. Its run is **pending**: 10 short calls (well under a cent; I will check the model price first) and it needs your OK and key.
 
 ## LLM brain: not run yet (paid)
+
+## Photo brain: which vision model (2026-12-27, real paid calls, measured)
+
+12 public food photos (Wikipedia lead images, listed in `backend/eval/photos.json`), one right answer each. Four are
+look-alike traps: sambar (vs dal), upma and pongal (vs rice/each other), a thali with six foods. **They are clean,
+well-lit photos, not real home meals, so these scores are kinder than real use.** Run:
+`cd backend && PYTHONPATH=. uv run python eval/run_photo_eval.py <model> …`
+
+- **hit**: the right food is in the model's list. **safe**: hit, or the voice would ask "is it X or Y?" with the
+  right food as an option. **time**: whole call, measured from here (India → OpenRouter). **cost**: OpenRouter's own figure.
+
+| Model (OpenRouter) | Hit | Safe | Median time | Cost / photo |
+|---|---|---|---|---|
+| **openai/gpt-6-luna** (chosen) | **11/12** | 11/12 | 2.4 s | $0.00020 |
+| deepseek/deepseek-v4.1-flash | 11/12 | 11/12 | 1.6 s | $0.00017 |
+| qwen/qwen3.7-flash | 10/12 | 11/12 | 2.6 s | $0.00006 |
+| google/gemma-4-26b-a4b-it | 9/12 | 10/12 | 1.1 s | $0.00006 |
+| openai/gpt-4.1-nano | 7/12 | 7/12 | 1.9 s | $0.00023 |
+| mistralai/mistral-5-nano | 1/12 | 1/12 | 4.4 s | $0.00001 (runs out of tokens: broken here) |
+
+Why gpt-6-luna: ties for most accurate, the user prefers OpenAI; ~$0.20 per 1,000 photos. DeepSeek is equally
+accurate and 0.8 s faster: one setting (`VISION_MODEL`) to switch.
+
+What the runs taught (each became a fix):
+1. First run scored 0–4/12: "thinking" models spent the whole 600-token budget thinking and returned nothing.
+   Fix: `reasoning: {enabled: false}` (also faster), and retry without it if a model refuses it (error 400).
+2. Gemma wrote "Roti (piece)", copying the unit from our food table, so it didn't match. Fix: strip "(…)" from names.
+3. Every model called ven pongal "upma". Fix: pongal added to the look-alike list, so the voice asks when unsure.
+   gpt-6-luna was very sure (≥ 0.9) about "upma", so it still wasn't asked: models are overconfident, and a
+   correct-sounding wrong answer is the case the voice question can't catch.
+4. Portion size was not scored (no ground truth in public photos). Needs real meals weighed on a kitchen scale.
+
+Total spent on these runs: under $0.01. Results: `backend/eval/results_photo_run2.json`, `results_photo_run3.json`.

@@ -40,7 +40,8 @@ LOOKALIKES: dict[str, tuple[str, ...]] = {
     "Sambar": ("Dal",),
     "Dal": ("Sambar",),
     "Rice": ("Upma",),
-    "Upma": ("Poha", "Rice"),
+    "Upma": ("Pongal", "Poha", "Rice"),  # eval 2026-12-27: every model called ven pongal "upma"
+    "Pongal": ("Upma",),
     "Poha": ("Upma",),
     "Roti": ("Paratha",),
     "Paratha": ("Roti",),
@@ -127,19 +128,21 @@ class LLMVision:
     async def look(self, image: bytes, mime: str) -> Look:
         table = "; ".join(f"{f.name} ({f.unit})" for f in FOODS)
         url = f"data:{mime};base64,{base64.b64encode(image).decode()}"
-        r = await self.http.post(
-            "/chat/completions",
-            json={
-                "model": self.model,
-                "messages": [
-                    {"role": "system", "content": PROMPT.replace("{table}", table)},
-                    {"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}]},
-                ],
-                "response_format": {"type": "json_object"},
-                "max_tokens": 600,
-                "temperature": 0,
-            },
-        )
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": PROMPT.replace("{table}", table)},
+                {"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}]},
+            ],
+            "response_format": {"type": "json_object"},
+            "max_tokens": 600,
+            "temperature": 0,
+            "reasoning": {"enabled": False},  # no "thinking": faster, and it can't eat the whole token budget
+        }
+        r = await self.http.post("/chat/completions", json=body)
+        if r.status_code == 400:  # some models refuse the "no thinking" switch: ask again without it
+            body.pop("reasoning")
+            r = await self.http.post("/chat/completions", json=body)
         r.raise_for_status()
         raw = r.json()["choices"][0]["message"]["content"]
         return read_look(json.loads(raw[raw.find("{") : raw.rfind("}") + 1]), brain="llm")
@@ -157,7 +160,8 @@ def read_look(data: dict[str, Any], brain: str = "llm") -> Look:
             kcal = float(i.get("kcal", 0))
             if not str(i.get("name", "")).strip() or not 0 <= kcal <= 3000:
                 continue
-            item = priced(str(i["name"]), qty, kcal, float(i.get("protein_g", 0)))
+            name = re.sub(r"\s*\(.*\)\s*$", "", str(i["name"]))  # "Roti (piece)": models copy our table's unit
+            item = priced(name, qty, kcal, float(i.get("protein_g", 0)))
             maybe = str(i["maybe"]).strip() if i.get("maybe") else None
             seen.append(Seen(item, min(max(float(i.get("sure", 1)), 0), 1), maybe, bool(i.get("amount_sure", True))))
         except (TypeError, ValueError, KeyError):

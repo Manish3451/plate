@@ -1,0 +1,112 @@
+[
+ {
+  "id": "Aloo_paratha",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Triangle_paratha_%28cropped%29.JPG/960px-Triangle_paratha_%28cropped%29.JPG",
+  "accept": [
+   "Paratha",
+   "Aloo paratha"
+  ],
+  "note": "paratha with curd: is it plain or aloo? either counts",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Biryani",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/%22Hyderabadi_Dum_Biryani%22.jpg/960px-%22Hyderabadi_Dum_Biryani%22.jpg",
+  "accept": [
+   "Biryani"
+  ],
+  "note": "biryani with raita",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Chana_masala",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Chana_masala.jpg/960px-Chana_masala.jpg",
+  "accept": [
+   "Chole"
+  ],
+  "note": "chole (chana masala)",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Chapati",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/2_Chapati_warm_and_ready_to_be_eaten.jpg/960px-2_Chapati_warm_and_ready_to_be_eaten.jpg",
+  "accept": [
+   "Roti"
+  ],
+  "note": "stack of chapatis",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Dahi_(curd)",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Curd_in_a_traditional_Manipuri_earthen_pot.JPG/960px-Curd_in_a_traditional_Manipuri_earthen_pot.JPG",
+  "accept": [
+   "Curd"
+  ],
+  "note": "curd in a clay pot",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Idli",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Idli_Sambar.JPG/960px-Idli_Sambar.JPG",
+  "accept": [
+   "Idli"
+  ],
+  "note": "idlis with sambar and chutneys",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Masala_dosa",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
+  "accept": [
+   "Dosa"
+  ],
+  "note": "masala dosa",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Pongal_(dish)",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Ven_pongal_with_sambar_and_chutney.jpg/960px-Ven_pongal_with_sambar_and_chutney.jpg",
+  "accept": [
+   "Pongal",
+   "Khichdi"
+  ],
+  "note": "ven pongal: looks like rice/upma (look-alike case)",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Rajma",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Rajma_Masala_%2832081557778%29.jpg/960px-Rajma_Masala_%2832081557778%29.jpg",
+  "accept": [
+   "Rajma"
+  ],
+  "note": "rajma with paratha",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Sambar_(dish)",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Pumpkin_sambar.JPG/960px-Pumpkin_sambar.JPG",
+  "accept": [
+   "Sambar"
+  ],
+  "note": "sambar: looks like dal (the look-alike case)",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Thali",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Vegetarian_Curry.jpeg/960px-Vegetarian_Curry.jpeg",
+  "accept": [
+   "Rice"
+  ],
+  "note": "thali: rice, naan, curries, salad (many foods)",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ },
+ {
+  "id": "Upma",
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/A_photo_of_Upma.jpg/960px-A_photo_of_Upma.jpg",
+  "accept": [
+   "Upma"
+  ],
+  "note": "upma: looks like rice/pongal (look-alike case)",
+  "source": "Wikipedia lead image (Wikimedia Commons, CC licence); not a user photo"
+ }
+]

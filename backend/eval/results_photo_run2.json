@@ -1,0 +1,685 @@
+[
+ {
+  "id": "Aloo_paratha",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Paratha",
+   "Curd"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2635,
+  "cost": 6.169e-05
+ },
+ {
+  "id": "Biryani",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Biryani",
+   "Curd",
+   "Chutney"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2560,
+  "cost": 6.167e-05
+ },
+ {
+  "id": "Chana_masala",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Chole"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1230,
+  "cost": 4.578e-05
+ },
+ {
+  "id": "Chapati",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Roti",
+   "Rajma",
+   "Sabzi",
+   "Curd"
+  ],
+  "asked": [
+   "Rajma",
+   "Chole",
+   "Sabzi",
+   "Dal",
+   "Curd",
+   "Raita"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2592,
+  "cost": 7.102e-05
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Curd"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1578,
+  "cost": 4.203e-05
+ },
+ {
+  "id": "Idli",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Idli",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2147,
+  "cost": 6.411e-05
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Dosa",
+   "Sambar",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Coconut chutney"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 3032,
+  "cost": 6.385e-05
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Upma",
+   "Dal",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Pongal"
+  ],
+  "hit": false,
+  "safe": true,
+  "ms": 2655,
+  "cost": 6.218e-05
+ },
+ {
+  "id": "Rajma",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Rajma",
+   "Paratha"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 3864,
+  "cost": 5.295e-05
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Dal",
+   "Dried red chili"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 2907,
+  "cost": 5.384e-05
+ },
+ {
+  "id": "Thali",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Naan",
+   "Rice",
+   "Curd",
+   "Dal",
+   "Chicken curry",
+   "Salad"
+  ],
+  "asked": [
+   "Dal",
+   "Sambar",
+   "Chicken curry",
+   "Paneer tikka masala"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 3012,
+  "cost": 8.665e-05
+ },
+ {
+  "id": "Upma",
+  "model": "qwen/qwen3.7-flash",
+  "seen": [
+   "Upma",
+   "Curd",
+   "Chutney"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1941,
+  "cost": 5.22e-05
+ },
+ {
+  "id": "Aloo_paratha",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Paratha",
+   "Curd"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2727,
+  "cost": 6.8e-05
+ },
+ {
+  "id": "Biryani",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Biryani",
+   "Curd",
+   "Salad"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1742,
+  "cost": 8.056e-05
+ },
+ {
+  "id": "Chana_masala",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Chole"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 721,
+  "cost": 3.258775e-05
+ },
+ {
+  "id": "Chapati",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Roti"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 985,
+  "cost": 3.223025e-05
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 2619,
+  "cost": 4.303125e-05
+ },
+ {
+  "id": "Idli",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Idli",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 860,
+  "cost": 6.4404e-05
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Dosa",
+   "Sambar",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Chutney"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1474,
+  "cost": 6.5284e-05
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Upma",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [
+   "Upma",
+   "Rice",
+   "Sambar",
+   "Dal",
+   "Chutney",
+   "Curd"
+  ],
+  "hit": false,
+  "safe": false,
+  "ms": 981,
+  "cost": 7.88e-05
+ },
+ {
+  "id": "Rajma",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Rajma",
+   "Paratha"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1240,
+  "cost": 4.261725e-05
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Dal"
+  ],
+  "asked": [
+   "Dal",
+   "Sambar"
+  ],
+  "hit": false,
+  "safe": true,
+  "ms": 831,
+  "cost": 4.1744e-05
+ },
+ {
+  "id": "Thali",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Naan",
+   "Rice",
+   "Dal",
+   "Sabzi",
+   "Curd",
+   "Salad"
+  ],
+  "asked": [
+   "Dal",
+   "Sambar",
+   "Curd",
+   "Raita"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1122,
+  "cost": 9.7064e-05
+ },
+ {
+  "id": "Upma",
+  "model": "google/gemma-4-26b-a4b-it",
+  "seen": [
+   "Upma",
+   "Curd",
+   "Sabzi"
+  ],
+  "asked": [
+   "Curd",
+   "Chutney"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1041,
+  "cost": 5.375825e-05
+ },
+ {
+  "id": "Aloo_paratha",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 59,
+  "cost": 0.0
+ },
+ {
+  "id": "Biryani",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 44,
+  "cost": 0.0
+ },
+ {
+  "id": "Chana_masala",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 63,
+  "cost": 0.0
+ },
+ {
+  "id": "Chapati",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 34,
+  "cost": 0.0
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 43,
+  "cost": 0.0
+ },
+ {
+  "id": "Idli",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 47,
+  "cost": 0.0
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 58,
+  "cost": 0.0
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 40,
+  "cost": 0.0
+ },
+ {
+  "id": "Rajma",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 42,
+  "cost": 0.0
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 48,
+  "cost": 0.0
+ },
+ {
+  "id": "Thali",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 89,
+  "cost": 0.0
+ },
+ {
+  "id": "Upma",
+  "model": "mistralai/mistral-5-nano",
+  "error": "HTTPStatusError: Client error '400 Bad Request' for url 'https://openrouter.ai/api/v1/chat/completions'\nFor more information check: https",
+  "hit": false,
+  "safe": false,
+  "ms": 49,
+  "cost": 0.0
+ },
+ {
+  "id": "Aloo_paratha",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Aloo paratha",
+   "Curd"
+  ],
+  "asked": [
+   "Aloo paratha",
+   "Paratha"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1974,
+  "cost": 0.00019874
+ },
+ {
+  "id": "Biryani",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Biryani",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Salad"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1891,
+  "cost": 7.7173e-05
+ },
+ {
+  "id": "Chana_masala",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Chole"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1836,
+  "cost": 0.000218205
+ },
+ {
+  "id": "Chapati",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Roti",
+   "Sabzi",
+   "Sabzi",
+   "Sabzi"
+  ],
+  "asked": [
+   "Sabzi",
+   "Chole",
+   "Sabzi",
+   "Rajma",
+   "Sabzi",
+   "Chole"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1382,
+  "cost": 0.000300765
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Milk"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1611,
+  "cost": 0.00014252
+ },
+ {
+  "id": "Idli",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Idli",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal",
+   "Chutney",
+   "Sambar"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2473,
+  "cost": 8.231e-05
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Dosa",
+   "Sambar",
+   "Curd"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal",
+   "Curd",
+   "Coconut chutney"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1226,
+  "cost": 0.00021264
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Upma",
+   "Sambar",
+   "Coconut chutney"
+  ],
+  "asked": [
+   "Upma",
+   "Poha",
+   "Sambar",
+   "Dal"
+  ],
+  "hit": false,
+  "safe": false,
+  "ms": 990,
+  "cost": 0.000157248
+ },
+ {
+  "id": "Rajma",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Rajma",
+   "Roti"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 951,
+  "cost": 0.000126568
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Sambar"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 832,
+  "cost": 0.000103898
+ },
+ {
+  "id": "Thali",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Roti",
+   "Rice",
+   "Dal",
+   "Curd",
+   "Sabzi",
+   "Salad"
+  ],
+  "asked": [
+   "Roti",
+   "Paratha",
+   "Dal",
+   "Sambar",
+   "Curd",
+   "Milk"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1750,
+  "cost": 0.0001819328
+ },
+ {
+  "id": "Upma",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "seen": [
+   "Upma",
+   "Curd",
+   "Sambar"
+  ],
+  "asked": [
+   "Curd",
+   "Coconut chutney",
+   "Sambar",
+   "Chutney"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 910,
+  "cost": 0.000172668
+ }
+]

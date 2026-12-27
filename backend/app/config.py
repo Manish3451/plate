@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # The photo brain. off (free): the voice asks what's on the plate. llm (paid): a vision model guesses first.
     plate_vision: str = "off"
-    vision_model: str = "anthropic/claude-haiku-5.5"
+    vision_model: str = "openai/gpt-6-luna"  # eval/run_photo_eval.py, 2026-12-27: 11/12, 2.4 s, $0.0002/photo
 
     # Earshot's speech service: same URL and token as Earshot uses.
     speech_url: str = ""

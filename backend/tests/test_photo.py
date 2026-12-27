@@ -106,6 +106,11 @@ def test_read_look_drops_nonsense():
     assert look.items[0].item["kcal"] == 200  # known food: our table's number, not the model's
 
 
+def test_read_look_strips_copied_units():
+    look = read_look({"items": [{"name": "Roti (piece)", "qty": 2, "kcal": 240}]})
+    assert look.items[0].item["name"] == "Roti" and look.items[0].item["kcal"] == 240
+
+
 def test_read_look_problem():
     assert read_look({"problem": "not_food"}).ok is False
 
@@ -213,3 +218,22 @@ def test_llm_vision_sends_the_image_and_reads_json():
     look = asyncio.run(v.look(b"\xff\xd8", "image/jpeg"))
     assert sent["url"].startswith("data:image/jpeg;base64,")
     assert look.items[0].item["name"] == "Dal" and plan_questions(look)[0]["options"] == ["Dal", "Sambar"]
+
+
+def test_llm_vision_retries_without_the_thinking_switch():
+    calls = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append("reasoning" in body)
+        if "reasoning" in body:
+            return httpx.Response(400, json={"error": "reasoning not supported"})
+        content = json.dumps({"items": [{"name": "Upma", "sure": 0.8, "qty": 1, "kcal": 250}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    import asyncio
+
+    s = Settings(plate_vision="llm", llm_api_key="test", _env_file=None)
+    look = asyncio.run(photo.LLMVision(s, transport=httpx.MockTransport(fake)).look(b"\xff\xd8", "image/jpeg"))
+    assert calls == [True, False]
+    assert plan_questions(look)[0]["options"] == ["Upma", "Pongal"]  # the pongal/upma look-alike from the eval

@@ -19,8 +19,9 @@ reminds you at your own meal times, and installs on Android from a link (no Play
 - **Photo logging:** a camera with a ring to fit the plate in (the plate is the ruler for size). The voice then asks
   only what the photo can't settle: "Is this sambar or dal?", "How much rice? About 1 bowl?" (at most 3 questions),
   then logs it. Known look-alikes (sambar/dal, rice/upma, roti/paratha, chole/rajma…) are asked about even when the
-  model sounds sure. The photo is looked at once and never stored. Today the vision brain is **off** (it is paid):
-  the voice asks "What's on your plate?" instead. Turn it on with `PLATE_VISION=llm` + an OpenRouter key.
+  model sounds sure. The photo is looked at once and never stored. Vision model: `openai/gpt-6-luna` via OpenRouter,
+  picked by a measured test of 6 cheap models (11/12 foods right, 2.4 s, $0.0002 a photo; see EVAL.md). Without a
+  key (`PLATE_VISION=off`) the voice asks "What's on your plate?" instead.
 - **Reminders:** Web Push at your breakfast / lunch / dinner times, skipped if that meal is already logged.
 - Fallbacks: hold-to-talk with the phone's own speech recognition when Earshot is off; typing always works.
 
@@ -43,7 +44,7 @@ modal_app.py            web app (sleeps when idle) + reminder job every 5 minute
 cd frontend && npm install && npm run build
 cd ../backend && cp ../.env.example .env   # fill in; make VAPID keys: PYTHONPATH=. uv run python scripts/make_vapid_keys.py
 uv run uvicorn app.main:app --port 8010    # open http://localhost:8010
-uv run pytest                              # 80 tests
+uv run pytest                              # 82 tests
 ```
 
 ## Deploy
@@ -55,7 +56,6 @@ uv run pytest                              # 80 tests
 - No login yet: each phone gets a random id. Clearing the browser's data loses your log.
 - The simple brain only knows common foods; the LLM brain (paid) is built but not switched on.
 - Reminders on a real phone are not yet tested end to end (needs your phone + "Allow reminders").
-- The vision brain has not been run on real photos yet (paid; needs a key with a credit limit and ~10 real meal
-  photos with known answers). Portion size from one photo is rough even in research systems: the voice question is
-  the main tool, not an extra.
+- The vision test used 12 clean public photos, not real home meals, and did not score portion size. Portion size
+  from one photo is rough even in research systems: the voice question is the main tool, not an extra.
 - Telugu listening could not be tested in an automated browser (no Google speech there): test it on a phone.

@@ -1,0 +1,464 @@
+[
+ {
+  "id": "Aloo_paratha",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Aloo paratha",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Milk"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2655,
+  "cost": 0.00023605
+ },
+ {
+  "id": "Biryani",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Biryani",
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Milk"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2952,
+  "cost": 0.00019005
+ },
+ {
+  "id": "Chana_masala",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Chole"
+  ],
+  "asked": [
+   "Chole",
+   "Sabzi"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2326,
+  "cost": 0.00018505
+ },
+ {
+  "id": "Chapati",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Roti"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1543,
+  "cost": 0.00017555
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Curd"
+  ],
+  "asked": [
+   "Curd",
+   "Milk"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1682,
+  "cost": 0.00017105
+ },
+ {
+  "id": "Idli",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Idli",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2511,
+  "cost": 0.00022155
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Dosa",
+   "Sambar",
+   "Chutney"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2658,
+  "cost": 0.00022205
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Upma",
+   "Sambar"
+  ],
+  "asked": [
+   "Upma",
+   "Poha",
+   "Sambar",
+   "Dal"
+  ],
+  "hit": false,
+  "safe": false,
+  "ms": 1510,
+  "cost": 0.00019355
+ },
+ {
+  "id": "Rajma",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Rajma",
+   "Roti"
+  ],
+  "asked": [
+   "Roti",
+   "Paratha"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2688,
+  "cost": 0.00019355
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Sambar"
+  ],
+  "asked": [
+   "Sambar",
+   "Dal"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1384,
+  "cost": 0.00018455
+ },
+ {
+  "id": "Thali",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Rice",
+   "Roti",
+   "Dal",
+   "Paneer",
+   "Curd",
+   "Salad"
+  ],
+  "asked": [
+   "Roti",
+   "Naan",
+   "Dal",
+   "Sambar",
+   "Curd",
+   "Raita"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 2432,
+  "cost": 0.00024905
+ },
+ {
+  "id": "Upma",
+  "model": "openai/gpt-6-luna",
+  "seen": [
+   "Upma",
+   "Curd",
+   "Chutney"
+  ],
+  "asked": [
+   "Upma",
+   "Poha",
+   "Curd",
+   "Milk",
+   "Chutney",
+   "Sabzi"
+  ],
+  "hit": true,
+  "safe": true,
+  "ms": 1781,
+  "cost": 0.00019605
+ },
+ {
+  "id": "Aloo_paratha",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Paratha"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 3295,
+  "cost": 0.000215
+ },
+ {
+  "id": "Biryani",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Biryani"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2131,
+  "cost": 0.0002154
+ },
+ {
+  "id": "Chana_masala",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Chickpea curry"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 1852,
+  "cost": 0.0002379
+ },
+ {
+  "id": "Chapati",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Roti"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2285,
+  "cost": 0.0002223
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Milk"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 1845,
+  "cost": 0.0002146
+ },
+ {
+  "id": "Idli",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Idli"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1811,
+  "cost": 0.0002371
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Dosa"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1668,
+  "cost": 0.0002371
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Curry"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 1712,
+  "cost": 0.0002223
+ },
+ {
+  "id": "Rajma",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Dal",
+   "Paratha"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 1890,
+  "cost": 0.0002407
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Dal"
+  ],
+  "asked": [],
+  "hit": false,
+  "safe": false,
+  "ms": 1823,
+  "cost": 0.0002367
+ },
+ {
+  "id": "Thali",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Naan",
+   "Rice",
+   "Dal",
+   "Curd",
+   "Salad"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 2460,
+  "cost": 0.0002676
+ },
+ {
+  "id": "Upma",
+  "model": "openai/gpt-4.1-nano",
+  "seen": [
+   "Upma"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 1693,
+  "cost": 0.0001928
+ },
+ {
+  "id": "Aloo_paratha",
+  "model": "mistralai/mistral-5-nano",
+  "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+  "hit": false,
+  "safe": false,
+  "ms": 4447,
+  "cost": 0.0
+ },
+ {
+  "id": "Biryani",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4216,
+  "cost": 0.0
+ },
+ {
+  "id": "Chana_masala",
+  "model": "mistralai/mistral-5-nano",
+  "seen": [
+   "Chole"
+  ],
+  "asked": [],
+  "hit": true,
+  "safe": true,
+  "ms": 3834,
+  "cost": 0.0001500075
+ },
+ {
+  "id": "Chapati",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4173,
+  "cost": 0.0
+ },
+ {
+  "id": "Dahi_(curd)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4132,
+  "cost": 0.0
+ },
+ {
+  "id": "Idli",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 6942,
+  "cost": 0.0
+ },
+ {
+  "id": "Masala_dosa",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4964,
+  "cost": 0.0
+ },
+ {
+  "id": "Pongal_(dish)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 5456,
+  "cost": 0.0
+ },
+ {
+  "id": "Rajma",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 3886,
+  "cost": 0.0
+ },
+ {
+  "id": "Sambar_(dish)",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4884,
+  "cost": 0.0
+ },
+ {
+  "id": "Thali",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4533,
+  "cost": 0.0
+ },
+ {
+  "id": "Upma",
+  "model": "mistralai/mistral-5-nano",
+  "error": "ValueError: no JSON (finish: length) ''",
+  "hit": false,
+  "safe": false,
+  "ms": 4175,
+  "cost": 0.0
+ }
+]
