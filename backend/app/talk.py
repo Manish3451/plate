@@ -25,8 +25,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from app import languages
-from app.parser import WORD
+from app import languages, photo
+from app.parser import WORD, total
 
 MAX_TURNS = 8
 MAX_MISSES = 2
@@ -38,6 +38,8 @@ DONE_WORDS = {
     "बस", "नहीं", "नही", "खत्म", "इतना",
     "అంతే", "చాలు", "లేదు", "ఏమీలేదు", "బై",
 }  # fmt: skip
+# "Photo" in the greeting talk: the person would rather show the plate than describe it.
+PHOTO_WORDS = {"photo", "foto", "picture", "pic", "camera", "फोटो", "फ़ोटो", "कैमरा", "ఫోటో", "ఫొటో", "కెమెరా"}
 DONE_PHRASES = ("that's it", "thats it", "that is it", "that's all", "thats all", "kuch nahi", "aur kuch nahi")
 
 
@@ -52,12 +54,20 @@ class TalkSession:
     logged_kcal: int = 0
     logged: list[dict[str, Any]] = field(default_factory=list)  # each turn's parsed result that was saved
     done: bool = False
+    mode: str = "meal"  # meal (asks about one meal) | greet (opens the app: talk, or say "photo")
+    action: str | None = None  # "photo": the app should open the camera now
+    pending: list[dict[str, Any]] = field(default_factory=list)  # foods seen in a photo, not logged yet
+    questions: list[dict[str, Any]] = field(default_factory=list)  # what to ask about them (app/photo.py)
     created: float = field(default_factory=time.monotonic)
 
 
 def says_done(text: str) -> bool:
     low = text.lower()
     return any(w in DONE_WORDS for w in WORD.findall(low)) or any(p in low for p in DONE_PHRASES)
+
+
+def says_photo(text: str) -> bool:
+    return any(w in PHOTO_WORDS for w in WORD.findall(text.lower()))
 
 
 def L(s_or_lang: TalkSession | str) -> dict:
@@ -81,6 +91,60 @@ def spoken_items(items: list[dict[str, Any]], lang: str = languages.DEFAULT) -> 
 def opening_line(meal: str, lang: str = languages.DEFAULT) -> str:
     lines = L(lang)
     return lines["open"].format(meal=lines["meal_names"].get(meal, meal))
+
+
+def greeting_line(lang: str = languages.DEFAULT) -> str:
+    return L(lang)["greet"]
+
+
+def question_line(s: TalkSession) -> str:
+    q = s.questions[0]
+    item = s.pending[q["item"]]
+    if q["kind"] == "which":
+        a, b = (o.lower() for o in q["options"])
+        return L(s)["ask_which"].format(a=a, b=b)
+    line = L(s)["ask_amount"].format(name=item["name"].lower(), amount=photo.amount_phrase(item, L(s)["units"]))
+    return line[0].upper() + line[1:]  # "Rice kitna tha?", a sentence starts with a capital
+
+
+def photo_meal(s: TalkSession) -> dict[str, Any]:
+    """The foods from the photo, as a parsed meal ready to save."""
+    return {"meal": s.meal, "items": s.pending, **total(s.pending), "brain": "photo"}
+
+
+def photo_opening(s: TalkSession, look: photo.Look) -> str:
+    """The first line after a photo. Sets s.pending / s.questions; the caller logs s.pending if no questions."""
+    if not look.ok:
+        s.done = True
+        s.action = "photo"  # offer the camera again
+        return L(s)["photo_bad"]
+    if not look.items:
+        return L(s)["ask_what"]  # no vision brain (or it saw nothing): the person says what it is
+    s.pending = [x.item for x in look.items]
+    s.questions = photo.plan_questions(look)
+    seen = L(s)["photo_seen"].format(items=spoken_items(s.pending, s.lang))
+    return seen + (question_line(s) if s.questions else "")
+
+
+def answer_photo_question(s: TalkSession, heard: str) -> str | None:
+    """One answer to a photo question. Returns the next question, or None when it's time to log s.pending.
+    Silence gets one re-ask; after that, and for an answer we can't use, the first guess stands."""
+    s.turns += 1
+    if not heard.strip() and s.misses < 1:
+        s.misses += 1
+        return L(s)["silence"] + " " + question_line(s)
+    s.misses = 0
+    photo.answer(s.questions.pop(0), s.pending, heard)
+    return question_line(s) if s.questions else None
+
+
+def logged_photo_line(s: TalkSession, kcal_left_after: int) -> str:
+    """After the photo's foods are saved: "Got it: rice, sambar. 330 calories. Anything else?" """
+    parsed = photo_meal(s)
+    s.logged.append(parsed)
+    s.logged_kcal += parsed["kcal"]
+    s.pending = []
+    return L(s)["added"].format(items=spoken_items(parsed["items"], s.lang), kcal=f"{parsed['kcal']:,}")
 
 
 def closing_line(s: TalkSession, kcal_left: int) -> str:
@@ -117,6 +181,11 @@ def reply_to(s: TalkSession, heard: str, parsed: dict[str, Any] | None, kcal_lef
         items = spoken_items(parsed["items"], s.lang)
         return L(s)["added"].format(items=items, kcal=f"{parsed['kcal']:,}")
 
+    if s.mode == "greet" and says_photo(heard) and not s.logged:  # "photo" → the app opens the camera
+        s.done = True
+        s.action = "photo"
+        return L(s)["go_photo"]
+
     if done:  # rule 3
         s.done = True
         return closing_line(s, kcal_left_after)
@@ -134,9 +203,9 @@ class Sessions:
     def __init__(self) -> None:
         self._by_id: dict[str, TalkSession] = {}
 
-    def new(self, user_id: str, meal: str, lang: str = languages.DEFAULT) -> TalkSession:
+    def new(self, user_id: str, meal: str, lang: str = languages.DEFAULT, mode: str = "meal") -> TalkSession:
         self._sweep()
-        s = TalkSession(id=secrets.token_urlsafe(12), user_id=user_id, meal=meal, lang=lang)
+        s = TalkSession(id=secrets.token_urlsafe(12), user_id=user_id, meal=meal, lang=lang, mode=mode)
         self._by_id[s.id] = s
         return s
 

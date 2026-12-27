@@ -26,7 +26,7 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from app import languages
+from app import languages, photo
 from app.config import Settings, get_settings
 from app.jobs import run_reminders
 from app.parser import Parser, make_parser, meal_by_clock, named_meal
@@ -35,18 +35,34 @@ from app.reminders import TITLES, Reminder, parse_hhmm
 from app.reply import reply_line
 from app.speech import Speech, SpeechUnavailable
 from app.store import Store
-from app.talk import Sessions, TalkSession, opening_line, reply_to
+from app.talk import (
+    Sessions,
+    TalkSession,
+    answer_photo_question,
+    greeting_line,
+    logged_photo_line,
+    opening_line,
+    photo_meal,
+    photo_opening,
+    reply_to,
+)
 from app.targets import daily_targets
 
 MAX_AUDIO = 2_000_000  # ~1 minute of compressed speech; more is not a meal description
 
 
-def create_app(settings: Settings | None = None, parser: Parser | None = None, speech: Speech | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    parser: Parser | None = None,
+    speech: Speech | None = None,
+    vision: photo.Vision | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Plate", version="0.1.0")
     app.state.store = Store(settings.plate_db)
     app.state.parser = parser or make_parser(settings)
     app.state.speech = speech or Speech(settings)
+    app.state.vision = vision or photo.make_vision(settings)
     app.state.settings = settings
     app.state.talks = Sessions()
     _routes(app)
@@ -86,6 +102,7 @@ class SpeakIn(BaseModel):
 
 class TalkStartIn(BaseModel):
     meal: Literal["breakfast", "lunch", "dinner", "snack"] | None = None  # from a reminder; else the clock decides
+    mode: Literal["meal", "greet"] = "meal"  # greet: "I'm Plate: tell me what you ate, or say photo"
 
 
 class TimeIn(BaseModel):
@@ -153,9 +170,19 @@ def _routes(app: FastAPI) -> None:
         except (SpeechUnavailable, httpx.HTTPError):
             return None
 
+    def talk_reply(s: TalkSession, say: str, audio: str | None, **extra) -> dict:
+        return {"say": say, "audio": audio, "done": s.done, "action": s.action} | extra
+
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)
         profile = profile_or_404(st, uid)
+        if s.questions:  # answering "is this sambar or dal?" about a photo
+            say = answer_photo_question(s, heard)
+            if say is None:  # no questions left: log what the photo showed
+                st.add_meal(uid, local_now(profile).date().isoformat(), photo_meal(s), "photo")
+                say = logged_photo_line(s, today(st, uid, profile)["left_kcal"])
+            t = today(st, uid, profile)
+            return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard, today=t)
         parsed = None
         if heard.strip():
             try:
@@ -168,8 +195,7 @@ def _routes(app: FastAPI) -> None:
                 st.add_meal(uid, local_now(profile).date().isoformat(), parsed, heard)
         t = today(st, uid, profile)
         say = reply_to(s, heard, parsed, t["left_kcal"])
-        audio = await voice_b64(request, say, s.lang)
-        return {"heard": heard, "say": say, "audio": audio, "done": s.done, "today": t}
+        return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard, today=t)
 
     def talk_or_404(request: Request, sid: str, uid: str) -> TalkSession:
         s = request.app.state.talks.get(sid, uid)
@@ -181,9 +207,40 @@ def _routes(app: FastAPI) -> None:
     async def talk_start(body: TalkStartIn, request: Request, uid: str = Depends(user_id)) -> dict:
         profile = profile_or_404(store(request), uid)
         lang = profile.get("lang") or languages.DEFAULT
-        s = request.app.state.talks.new(uid, body.meal or meal_by_clock(local_now(profile)), lang)
-        say = opening_line(s.meal, lang)
-        return {"session_id": s.id, "say": say, "audio": await voice_b64(request, say, lang), "done": False}
+        s = request.app.state.talks.new(uid, body.meal or meal_by_clock(local_now(profile)), lang, body.mode)
+        say = greeting_line(lang) if body.mode == "greet" else opening_line(s.meal, lang)
+        return talk_reply(s, say, await voice_b64(request, say, lang), session_id=s.id)
+
+    @app.post("/api/talk/photo")
+    async def talk_photo(request: Request, meal: str | None = None, uid: str = Depends(user_id)) -> dict:
+        """A photo of the plate starts a talk: the voice says what it sees and asks only what it can't tell.
+        The photo is looked at once and never stored."""
+        st = store(request)
+        profile = profile_or_404(st, uid)
+        image = await request.body()
+        mime = request.headers.get("content-type", "")
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            raise HTTPException(415, "send a JPEG, PNG or WebP photo")
+        if not image or len(image) > photo.MAX_IMAGE:
+            raise HTTPException(413, "photo too big: at most 5 MB")
+        if meal not in (None, "breakfast", "lunch", "dinner", "snack"):
+            raise HTTPException(422, "unknown meal")
+        lang = profile.get("lang") or languages.DEFAULT
+        s = request.app.state.talks.new(uid, meal or meal_by_clock(local_now(profile)), lang)
+        try:
+            look = await request.app.state.vision.look(image, mime)
+        except (httpx.HTTPError, ValueError, KeyError):
+            look = photo.Look(brain="failed")  # the brain failed: fall back to asking, never to an error screen
+        say = photo_opening(s, look)
+        seen = [{"name": i["name"], "qty": i["qty"], "unit": i["unit"]} for i in s.pending]  # labels on the photo
+        t = None
+        if s.pending and not s.questions:  # sure of everything: log it now ("Got it: rice, dal. 380 calories…")
+            st.add_meal(uid, local_now(profile).date().isoformat(), photo_meal(s), "photo")
+            t = today(st, uid, profile)
+            say = logged_photo_line(s, t["left_kcal"])
+        return talk_reply(
+            s, say, await voice_b64(request, say, lang), session_id=s.id, seen=seen, brain=look.brain, today=t
+        )
 
     @app.post("/api/talk/{sid}/voice")
     async def talk_voice(sid: str, request: Request, uid: str = Depends(user_id)) -> dict:
@@ -212,6 +269,7 @@ def _routes(app: FastAPI) -> None:
         return {
             "ok": True,
             "brain": "llm" if st.settings.use_llm else "simulated",
+            "vision": st.settings.use_vision,
             "speech": st.speech.configured,
             "vapid_public_key": st.settings.vapid_public_key,  # public by design: the browser needs it to subscribe
         }

@@ -14,6 +14,13 @@ reminds you at your own meal times, and installs on Android from a link (no Play
   are drafted, not yet checked by a native speaker. Tamil, Kannada: next (one entry each in `backend/app/languages.py`).
 - **Agent mode:** a reminder notification opens Plate and it starts talking without a tap; if the app is open at
   your meal time it speaks up by itself (once per meal per day; can be switched off in Settings).
+- **Plate speaks first:** opening the app, it greets you and offers both ways: "tell me what you ate, or say
+  photo and I'll open the camera" (once per visit; the "Plate starts the talk" switch turns it off).
+- **Photo logging:** a camera with a ring to fit the plate in (the plate is the ruler for size). The voice then asks
+  only what the photo can't settle: "Is this sambar or dal?", "How much rice? About 1 bowl?" (at most 3 questions),
+  then logs it. Known look-alikes (sambar/dal, rice/upma, roti/paratha, chole/rajma…) are asked about even when the
+  model sounds sure. The photo is looked at once and never stored. Today the vision brain is **off** (it is paid):
+  the voice asks "What's on your plate?" instead. Turn it on with `PLATE_VISION=llm` + an OpenRouter key.
 - **Reminders:** Web Push at your breakfast / lunch / dinner times, skipped if that meal is already logged.
 - Fallbacks: hold-to-talk with the phone's own speech recognition when Earshot is off; typing always works.
 
@@ -36,7 +43,7 @@ modal_app.py            web app (sleeps when idle) + reminder job every 5 minute
 cd frontend && npm install && npm run build
 cd ../backend && cp ../.env.example .env   # fill in; make VAPID keys: PYTHONPATH=. uv run python scripts/make_vapid_keys.py
 uv run uvicorn app.main:app --port 8010    # open http://localhost:8010
-uv run pytest                              # 59 tests
+uv run pytest                              # 80 tests
 ```
 
 ## Deploy
@@ -48,4 +55,7 @@ uv run pytest                              # 59 tests
 - No login yet: each phone gets a random id. Clearing the browser's data loses your log.
 - The simple brain only knows common foods; the LLM brain (paid) is built but not switched on.
 - Reminders on a real phone are not yet tested end to end (needs your phone + "Allow reminders").
+- The vision brain has not been run on real photos yet (paid; needs a key with a credit limit and ~10 real meal
+  photos with known answers). Portion size from one photo is rough even in research systems: the voice question is
+  the main tool, not an extra.
 - Telugu listening could not be tested in an automated browser (no Google speech there): test it on a phone.

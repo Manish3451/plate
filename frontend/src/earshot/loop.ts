@@ -14,6 +14,7 @@ export interface Reply {
   audio: string | null; // the same words as base64 WAV in Earshot's voice (null → phone voice)
   done: boolean; // true = this was the last line
   heard?: string; // what Earshot heard the person say (shown on screen)
+  action?: string | null; // the app's own next step after the talk (Plate: "photo" opens the camera)
 }
 
 /** What the person said this turn: Earshot gets the recording, the phone gives text, null = silence. */
@@ -30,6 +31,7 @@ export interface ConversationOptions {
   onState?: (s: State) => void;
   onReply?: (r: Reply) => void; // for drawing the transcript
   onLevel?: ListenOptions["onLevel"];
+  onPartial?: (text: string) => void; // phone hearing: the words so far, while the person talks
   listen?: Omit<ListenOptions, "signal" | "onLevel">;
 }
 
@@ -55,7 +57,7 @@ export function startConversation(opts: ConversationOptions): { stop: () => void
         set("listening");
         let heard: Heard;
         if (phone) {
-          const text = await hearWithPhone(phone, signal);
+          const text = await hearWithPhone(phone, signal, opts.onPartial);
           heard = text ? { text } : null;
         } else {
           const audio = await listenOnce(mic as MediaStream, { ...opts.listen, onLevel: opts.onLevel, signal });

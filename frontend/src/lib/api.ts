@@ -52,13 +52,16 @@ export interface TalkReply {
   say: string;
   audio: string | null; // base64 WAV in Earshot's Hindi voice
   done: boolean;
-  today?: Today;
+  action?: string | null; // "photo": open the camera
+  seen?: { name: string; qty: number; unit: string }[]; // what the photo seemed to show
+  today?: Today | null;
 }
 
 export interface Health {
   brain: "simulated" | "llm";
   speech: boolean;
   vapid_public_key: string;
+  vision?: boolean; // true: a vision model guesses the foods in a photo (paid); false: the voice just asks
 }
 
 // Who am I? No login yet: each phone makes up a random id once and keeps it.
@@ -115,7 +118,10 @@ export const api = {
   savePush: (sub: PushSubscriptionJSON) => call<{ ok: boolean }>("POST", "/api/push", sub),
   testPush: () => call<{ sent: boolean }>("POST", "/api/push/test"),
   // conversation mode
-  talkStart: (meal: string | null) => call<TalkReply>("POST", "/api/talk/start", { meal }),
+  talkStart: (meal: string | null, mode: "meal" | "greet" = "meal") =>
+    call<TalkReply>("POST", "/api/talk/start", { meal, mode }),
+  talkPhoto: (jpeg: Blob, meal: string | null) =>
+    call<TalkReply>("POST", `/api/talk/photo${meal ? `?meal=${meal}` : ""}`, undefined, jpeg),
   talkVoice: (sid: string, wav: Blob | null) =>
     call<TalkReply>("POST", `/api/talk/${sid}/voice`, undefined, wav ?? new Blob([])), // empty = silence
   talkText: (sid: string, text: string) => call<TalkReply>("POST", `/api/talk/${sid}/text`, { text }),

@@ -3,16 +3,19 @@
 //   loading ──(no goal yet: 404)──▶ goal ──▶ times(setup) ──▶ today ◀──▶ logged
 //      └────────(has a goal)───────────────────────────────▶ today ◀──▶ times(settings)
 //                                                                   today ◀──▶ talk (conversation mode)
+//                                                                   today ◀──▶ camera ──▶ talk (about the photo)
+// Opening the app: Plate greets you ("tell me what you ate, or say photo"), once per visit.
 
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, type Health, type Logged, type Times, type Today, api } from "./lib/api";
-import { markAsked } from "./lib/settings";
+import { ApiError, type Health, type Logged, type TalkReply, type Times, type Today, api } from "./lib/api";
+import { autoTalkOn, markAsked } from "./lib/settings";
 import { phoneCanHear } from "./earshot";
 import { sayAloud } from "./lib/voice";
 import { GoalScreen } from "./screens/Goal";
 import { LoggedScreen } from "./screens/LoggedScreen";
 import { TimesScreen } from "./screens/Times";
 import { TalkScreen } from "./screens/TalkScreen";
+import { CameraScreen } from "./screens/CameraScreen";
 import { TodayScreen } from "./screens/Today";
 import { Screen } from "./components/ui";
 
@@ -23,7 +26,8 @@ type View =
   | { name: "times"; mode: "setup" | "settings" }
   | { name: "today"; draft: string }
   | { name: "logged"; result: Logged }
-  | { name: "talk"; meal: string | null };
+  | { name: "talk"; meal: string | null; mode?: "meal" | "greet"; first?: TalkReply; photoUrl?: string }
+  | { name: "camera"; meal: string | null };
 
 const DEFAULT_TIMES: Times = {
   breakfast: { time: "08:30", on: true },
@@ -55,7 +59,16 @@ export function App() {
       const talkNow = canTalk(h, t) ? pendingTalk : null;
       pendingTalk = null;
       if (talkNow) markAsked(t.day, talkNow); // so the app doesn't ask the same meal again later
-      setView(talkNow ? { name: "talk", meal: talkNow } : { name: "today", draft: "" });
+      // Agent mode: opening the app, Plate speaks first and offers both ways (talk, or a photo). Once per visit.
+      const greet = !talkNow && canTalk(h, t) && autoTalkOn() && !sessionStorage.getItem("plate-greeted");
+      if (greet) sessionStorage.setItem("plate-greeted", "1");
+      setView(
+        talkNow
+          ? { name: "talk", meal: talkNow }
+          : greet
+            ? { name: "talk", meal: null, mode: "greet" }
+            : { name: "today", draft: "" },
+      );
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setView({ name: "goal" });
       else setView({ name: "offline", message: "Can't reach Plate. Check your connection and reopen the app." });
@@ -98,10 +111,26 @@ export function App() {
           onDone={load}
         />
       );
+    case "camera":
+      return (
+        <CameraScreen
+          meal={view.meal}
+          onTaken={(first, photoUrl) => {
+            if (first.today) setToday(first.today);
+            setView({ name: "talk", meal: view.meal, first, photoUrl });
+          }}
+          onCancel={() => setView({ name: "today", draft: "" })}
+        />
+      );
     case "talk":
       return (
         <TalkScreen
+          key={view.first?.session_id ?? view.mode ?? "talk"}
           meal={view.meal}
+          mode={view.mode}
+          first={view.first}
+          photoUrl={view.photoUrl}
+          onPhoto={() => setView({ name: "camera", meal: view.meal })}
           voice={today?.voice ?? { engine: "earshot", phone_lang: "en-IN" }}
           onEnd={(t) => {
             if (t) setToday(t);
@@ -123,6 +152,7 @@ export function App() {
           onLogged={logged}
           onSettings={() => setView({ name: "times", mode: "settings" })}
           onTalk={(meal) => setView({ name: "talk", meal })}
+          onPhoto={(meal) => setView({ name: "camera", meal })}
         />
       ) : null;
   }

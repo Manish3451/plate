@@ -24,6 +24,7 @@ export function TodayScreen(props: {
   onLogged: (r: Logged) => void;
   onSettings: () => void;
   onTalk: (meal: string | null) => void; // conversation mode (only when Earshot's voice is on)
+  onPhoto: (meal: string | null) => void; // show Plate the plate
 }) {
   const { today } = props;
   const [phase, setPhase] = useState<Phase>("idle");
@@ -222,6 +223,18 @@ export function TodayScreen(props: {
               {props.prompt[0]?.toUpperCase() + props.prompt.slice(1)} time. Tap and tell me what you ate.
             </p>
           )}
+          <div className="flex items-center justify-center gap-6">
+          <button
+            type="button"
+            aria-label="Type instead"
+            onClick={() => setTyping(true)}
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-[#e2e0d8] bg-card"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1a17" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <rect x="3" y="6" width="18" height="12" rx="2.5" />
+              <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+            </svg>
+          </button>
           <button
             type="button"
             aria-label={props.earshotOn ? "Talk to Plate" : "Hold to talk"}
@@ -242,12 +255,22 @@ export function TodayScreen(props: {
               <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
             </svg>
           </button>
-          <span className="text-sm font-medium" aria-live="polite">
-            {phase === "listening" ? "Listening… let go when done" : phase === "working" ? (slow ? "Waking up the voice, the first time takes about a minute…" : "Working it out…") : props.earshotOn ? "Tap to talk" : "Hold to tell me what you ate"}
-          </span>
-          <button type="button" onClick={() => setTyping(true)} className="h-8 text-[13px] text-accent">
-            Type instead
+          <button
+            type="button"
+            aria-label="Take a photo of your plate"
+            onClick={() => props.onPhoto(props.prompt)}
+            disabled={phase !== "idle"}
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-[#e2e0d8] bg-card"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1a17" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+              <circle cx="12" cy="13" r="3.5" />
+            </svg>
           </button>
+          </div>
+          <span className="text-sm font-medium" aria-live="polite">
+            {phase === "listening" ? "Listening… let go when done" : phase === "working" ? (slow ? "Waking up the voice, the first time takes about a minute…" : "Working it out…") : props.earshotOn ? "Tap to talk, or show me your plate" : "Hold to talk, or show me your plate"}
+          </span>
         </div>
       )}
     </Screen>

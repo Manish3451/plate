@@ -40,6 +40,15 @@ HINGLISH = {
     "no_food": "Sorry, khana samajh nahi aaya. Jaise boliye: do roti aur dal.",
     "give_up": "Abhi samajh nahi aaya. Aap type karke bhi bata sakte ho. ",
     "half": "aadha {name}",
+    "greet": "Namaste! Main Plate hoon, aapka khana yaad rakhne wala AI. "
+    "Mujhe bataiye kya khaya, ya photo boliye, main camera khol dunga.",
+    "go_photo": "Theek hai, camera khol raha hoon. Plate ki photo lijiye.",
+    "photo_seen": "Photo mein dikh raha hai: {items}. ",
+    "ask_which": "Yeh {a} hai ya {b}?",
+    "ask_amount": "{name} kitna tha? Lagbhag {amount}?",
+    "ask_what": "Photo mil gayi. Plate mein kya kya hai?",
+    "photo_bad": "Photo mein khana saaf nahi dikha. Ek aur photo lijiye, ya bol kar bataiye.",
+    "units": {"bowl": "katori", "piece": "piece", "plate": "plate", "glass": "glass", "cup": "cup"},
 }
 
 ENGLISH = {
@@ -56,6 +65,14 @@ ENGLISH = {
     "no_food": "Sorry, I didn't catch the food. Try something like: two eggs and a toast.",
     "give_up": "I couldn't get that. You can type it too. ",
     "half": "half a {name}",
+    "greet": "Hi! I'm Plate, your AI food assistant. Tell me what you ate, or say photo and I'll open the camera.",
+    "go_photo": "Okay, opening the camera. Take a photo of your plate.",
+    "photo_seen": "I can see {items}. ",
+    "ask_which": "Is this {a} or {b}?",
+    "ask_amount": "How much {name}? About {amount}?",
+    "ask_what": "Got the photo. What's on your plate?",
+    "photo_bad": "I couldn't see the food clearly. Take another photo, or just tell me.",
+    "units": {"bowl": "bowl", "piece": "piece", "plate": "plate", "glass": "glass", "cup": "cup"},
 }
 
 # Telugu lines drafted 2026-12-27 by Claude, in Telugu script (the phone's Telugu voice reads it natively).
@@ -74,6 +91,14 @@ TELUGU = {
     "no_food": "క్షమించండి, ఆహారం అర్థం కాలేదు. ఇలా చెప్పండి: రెండు చపాతీలు, పప్పు.",
     "give_up": "ఇప్పుడు అర్థం కాలేదు. మీరు టైప్ కూడా చేయవచ్చు. ",
     "half": "సగం {name}",
+    "greet": "నమస్కారం! నేను ప్లేట్, మీ ఆహారాన్ని గుర్తుంచుకునే AI. ఏం తిన్నారో చెప్పండి, లేదా ఫోటో అనండి, కెమెరా తెరుస్తాను.",
+    "go_photo": "సరే, కెమెరా తెరుస్తున్నాను. ప్లేట్ ఫోటో తీయండి.",
+    "photo_seen": "ఫోటోలో కనిపిస్తోంది: {items}. ",
+    "ask_which": "ఇది {a} లేదా {b}?",
+    "ask_amount": "{name} ఎంత తిన్నారు? సుమారు {amount}?",
+    "ask_what": "ఫోటో వచ్చింది. ప్లేట్‌లో ఏమేమి ఉన్నాయి?",
+    "photo_bad": "ఫోటోలో ఆహారం సరిగ్గా కనిపించలేదు. ఇంకో ఫోటో తీయండి, లేదా చెప్పండి.",
+    "units": {"bowl": "కటోరీ", "piece": "ముక్క", "plate": "ప్లేట్", "glass": "గ్లాసు", "cup": "కప్పు"},
 }
 
 LANGUAGES: dict[str, Language] = {

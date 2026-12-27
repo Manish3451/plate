@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     llm_model: str = "anthropic/claude-haiku-5.5"
     llm_timeout_s: float = 20.0
 
+    # The photo brain. off (free): the voice asks what's on the plate. llm (paid): a vision model guesses first.
+    plate_vision: str = "off"
+    vision_model: str = "anthropic/claude-haiku-5.5"
+
     # Earshot's speech service: same URL and token as Earshot uses.
     speech_url: str = ""
     speech_token: SecretStr | None = None
@@ -37,6 +41,10 @@ class Settings(BaseSettings):
     @property
     def use_llm(self) -> bool:
         return self.plate_brain == "llm" and self.llm_api_key is not None
+
+    @property
+    def use_vision(self) -> bool:
+        return self.plate_vision == "llm" and self.llm_api_key is not None
 
 
 @lru_cache

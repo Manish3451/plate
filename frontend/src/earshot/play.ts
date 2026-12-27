@@ -42,11 +42,20 @@ export async function playReply(
   await new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = phoneLang;
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
+    // Pick a voice for this language if the phone has one (else the browser picks, sometimes the wrong one).
+    const voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === phoneLang);
+    if (voice) u.voice = voice;
+    // Android Chrome sometimes never fires "end": don't wait forever (about 90 ms a letter, plus 3 s).
+    const safety = setTimeout(resolve, text.length * 90 + 3000);
+    const done = () => {
+      clearTimeout(safety);
+      resolve();
+    };
+    u.onend = done;
+    u.onerror = done;
     signal?.addEventListener("abort", () => {
       speechSynthesis.cancel();
-      resolve();
+      done();
     });
     speechSynthesis.speak(u);
   });

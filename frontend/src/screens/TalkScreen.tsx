@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AutoplayBlocked, type State, startConversation } from "../earshot";
-import { type Today, type Voice, api } from "../lib/api";
+import { type TalkReply, type Today, type Voice, api } from "../lib/api";
 import { ErrorLine, PrimaryButton, Screen } from "../components/ui";
 
 type Line = { who: "app" | "you"; text: string };
@@ -15,7 +15,17 @@ const STATUS: Record<State, string> = {
   ended: "Done",
 };
 
-export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (today: Today | null) => void }) {
+export function TalkScreen(props: {
+  meal: string | null;
+  voice: Voice;
+  mode?: "meal" | "greet"; // greet: "I'm Plate: tell me what you ate, or say photo"
+  first?: TalkReply; // a photo already started this talk (the server's first line)
+  photoUrl?: string; // that photo, shown at the top
+  onEnd: (today: Today | null) => void;
+  onPhoto: () => void; // the talk ended with "open the camera"
+}) {
+  const onPhoto = useRef(props.onPhoto); // a ref: a new function from App must not restart the talk
+  onPhoto.current = props.onPhoto;
   const [lines, setLines] = useState<Line[]>([]);
   const [state, setState] = useState<State>("starting");
   const [level, setLevel] = useState(0);
@@ -23,7 +33,10 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
   const [slow, setSlow] = useState(false);
   const [blocked, setBlocked] = useState(false); // the browser wants one tap before it may speak
   const [attempt, setAttempt] = useState(0); // bumping this restarts the talk
-  const lastToday = useRef<Today | null>(null);
+  const [partial, setPartial] = useState(""); // words heard so far (phone hearing)
+  const lastToday = useRef<Today | null>(props.first?.today ?? null);
+  const action = useRef<string | null>(null);
+  const first = useRef(props.first); // a photo's first line is used once (a restart asks the server again)
   const stopRef = useRef<() => void>(() => undefined);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -33,7 +46,9 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
     const convo = startConversation({
       // Plate's part: two calls to Plate's server. Everything else is the Earshot loop.
       start: async () => {
-        const r = await api.talkStart(props.meal);
+        const photoReply = first.current;
+        first.current = undefined;
+        const r = photoReply ?? (await api.talkStart(props.meal, props.mode ?? "meal"));
         sid = r.session_id ?? "";
         clearTimeout(slowTimer);
         setSlow(false);
@@ -46,17 +61,27 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
         return r;
       },
       voice: props.voice.engine === "phone" ? { phone: props.voice.phone_lang } : "earshot",
-      onState: setState,
+      onState: (st) => {
+        setState(st);
+        if (st !== "listening") setPartial("");
+      },
+      onPartial: setPartial,
       onLevel: setLevel,
-      onReply: (r) =>
+      onReply: (r) => {
+        action.current = r.action ?? null;
         setLines((ls) => [
           ...ls,
           ...(r.heard !== undefined ? [{ who: "you" as const, text: r.heard || "(nothing heard)" }] : []),
           { who: "app" as const, text: r.say },
-        ]),
+        ]);
+      },
     });
     stopRef.current = convo.stop;
-    convo.finished.catch((e: unknown) => {
+    convo.finished
+      .then(() => {
+        if (action.current === "photo") onPhoto.current(); // "photo" was said: straight to the camera
+      })
+      .catch((e: unknown) => {
       clearTimeout(slowTimer);
       if (e instanceof AutoplayBlocked) {
         setBlocked(true);
@@ -74,7 +99,7 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
       clearTimeout(slowTimer);
       convo.stop(); // leaving the screen ends the talk and turns the mic off
     };
-  }, [props.meal, props.voice.engine, props.voice.phone_lang, attempt]);
+  }, [props.meal, props.mode, props.voice.engine, props.voice.phone_lang, attempt]);
 
   // Braces matter: whatever an effect returns, React calls as cleanup. scrollIntoView() returns a Promise
   // in newer Chrome, and returning it crashed the screen ("destroy is not a function").
@@ -101,6 +126,16 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
       </div>
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto">
+        {props.photoUrl && (
+          <figure className="m-0 flex flex-col gap-2">
+            <img src={props.photoUrl} alt="Your plate" className="aspect-[4/3] w-full rounded-2xl object-cover" />
+            {!!props.first?.seen?.length && (
+              <figcaption className="text-[13px] text-muted">
+                Seen: {props.first.seen.map((x) => x.name.toLowerCase()).join(", ")}
+              </figcaption>
+            )}
+          </figure>
+        )}
         {lines.map((l, i) => (
           <p
             key={i}
@@ -113,6 +148,11 @@ export function TalkScreen(props: { meal: string | null; voice: Voice; onEnd: (t
             {l.text}
           </p>
         ))}
+        {partial && (
+          <p className="m-0 max-w-[290px] self-end rounded-[18px_18px_4px_18px] bg-accent/60 px-4 py-2.5 text-[15px] text-white">
+            {partial}
+          </p>
+        )}
         <div ref={bottom} />
       </div>
 

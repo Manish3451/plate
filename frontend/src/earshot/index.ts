@@ -3,7 +3,7 @@
 // An app provides two functions (start, turn) that call ITS server; this folder does the voice.
 
 export { startConversation, type ConversationOptions, type Heard, type Reply, type State } from "./loop";
-export { hearWithPhone, phoneCanHear } from "./recognize";
+export { HearingError, hearWithPhone, phoneCanHear } from "./recognize";
 export { listenOnce, openMic, type ListenOptions } from "./listen";
 export { AutoplayBlocked, playReply } from "./play";
 export { toWav16k } from "./wav";
