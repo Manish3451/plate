@@ -63,3 +63,19 @@ What the runs taught (each became a fix):
 4. Portion size was not scored (no ground truth in public photos). Needs real meals weighed on a kitchen scale.
 
 Total spent on these runs: under $0.01. Results: `backend/eval/results_photo_run2.json`, `results_photo_run3.json`.
+
+## Talking brain: LLM understands and decides (2026-12-27, real paid calls, measured)
+
+`openai/gpt-6-luna` runs every turn (app/brain.py); the server checks its numbers and saves. 12 scripted talks
+through the real API, text turns (no speech), in Hinglish, English, Devanagari input and Telugu, with traps: a
+correction, silence, an off-topic question, a meal switch, brunch. Run: `cd backend && PYTHONPATH=. uv run python
+eval/run_talk_eval.py`. A talk passes only if the right foods are logged, it ends when told, and the script is right.
+
+| Run | Passed | Median turn (LLM only) | What it found → fix |
+|---|---|---|---|
+| 1 | 9/11 | 0.9 s | correction couldn't change a logged food → `unlog`; it logged rice while asking "how much rice?" → never log while asking; "1,310 left" should be 1,730 (meal subtracted twice) |
+| 2 | 10/11 | 1.0 s | still wrong sums (said 1,150 left, right is 1,650) → the server fills `{MEAL}`/`{LEFT}`; "Rajma bowl" missed the food table (400 kcal instead of 210) → strip units; dal logged twice → server refuses repeats |
+| 3 | **12/12** | 1.0 s | English talks closed in Hinglish (copied the prompt's example) → per-language example; one per-turn total said 360 for 420 → server fills `{ADDED}` too |
+
+Lesson: never let the LLM do arithmetic you show the user. It decides *what* happened; the server computes numbers.
+Cost: about a cent per run of 12 talks. Not measured yet: real speech (hearing errors), and real users.

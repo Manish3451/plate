@@ -176,12 +176,14 @@ def test_units_are_stripped_from_names():
 def test_the_server_fills_in_the_numbers(tmp_path):
     t = ScriptedTalker(
         Decision("Lunch?"),
-        Decision("Lunch mein {MEAL} calories. Aaj {LEFT} calories baaki.", log=[priced("Roti", 2)], done=True),
+        Decision(
+            "{ADDED} add. Lunch mein {MEAL} calories. Aaj {LEFT} calories baaki.", log=[priced("Roti", 2)], done=True
+        ),
     )
     c = client(tmp_path, t)
     sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
     r = c.post(f"/api/talk/{sid}/text", json={"text": "2 roti"}, headers=H).json()
-    assert r["say"] == "Lunch mein 240 calories. Aaj 1,910 calories baaki."
+    assert r["say"] == "240 add. Lunch mein 240 calories. Aaj 1,910 calories baaki."
 
 
 def test_the_same_food_is_not_logged_twice(tmp_path):

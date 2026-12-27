@@ -239,7 +239,8 @@ def _routes(app: FastAPI) -> None:
             s.logged_kcal += parsed["kcal"]
         s.action = "photo" if d.open_camera else None
         s.done = d.done or bool(s.action) or s.turns >= brain.MAX_TURNS
-        return brain.fill_numbers(d.say, s.logged_kcal, today(st, uid, profile)["left_kcal"])
+        added = sum(i["kcal"] for i in fresh)
+        return brain.fill_numbers(d.say, added, s.logged_kcal, today(st, uid, profile)["left_kcal"])
 
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)

@@ -56,12 +56,12 @@ How to log food:
   For other foods, estimate typical Indian home-cooked numbers.
 - Never log a food twice (already logged in this talk: {logged}). Never log what they didn't say or the photo
   didn't show.
-- After logging, say what you added and its calories, then ask if there's anything else.
+- After logging, say what you added and {{ADDED}} for its calories, then ask if there's anything else.
 - When they say they are done ("bas", "that's it", "nothing", "no"), set done=true and close with this meal's
   calories and how many calories are left today. If a question of yours is still open, assume one serving, log it,
   and end anyway.
-- Don't do sums for totals. Write {{MEAL}} for this meal's total calories and {{LEFT}} for calories left today:
-  the app fills in the exact numbers ("Lunch mein {{MEAL}} calories. Aaj {{LEFT}} calories baaki hain.").
+- Never do calorie sums yourself. Write {{ADDED}} for the calories of what you log this turn, {{MEAL}} for this
+  meal's total, {{LEFT}} for calories left today: the app fills in the exact numbers. Example: {example}
 - Food names: the plain food ("Dal", "Rice"), never with the unit in the name ("Dal bowl").
 
 Which meal: the meals are breakfast, brunch, lunch, dinner, snack. {meal_note}
@@ -115,6 +115,7 @@ def system_prompt(ctx: dict[str, Any]) -> str:
         left=f"{ctx['left']:,}",
         situation=situation,
         meal_note=meal_note(ctx),
+        example=EXAMPLES.get(ctx["lang"], EXAMPLES["en"]),
     )
 
 
@@ -130,9 +131,18 @@ def plain_name(name: str) -> str:
     return " ".join(words) or name
 
 
-def fill_numbers(say: str, meal_kcal: int, left_kcal: int) -> str:
-    """The LLM writes {MEAL} and {LEFT}; the server knows the exact numbers (LLMs get sums wrong)."""
-    return say.replace("{MEAL}", f"{meal_kcal:,}").replace("{LEFT}", f"{left_kcal:,}")
+EXAMPLES = {
+    "hinglish": "'2 roti add ki, {ADDED} calories. Aur kuch?' … 'Lunch mein {MEAL} calories. Aaj {LEFT} baaki hain.'",
+    "en": "'Added 2 rotis, {ADDED} calories. Anything else?' … 'Lunch was {MEAL} calories. {LEFT} left today.'",
+    "te": "'రెండు చపాతీలు, {ADDED} కేలరీలు. ఇంకేమైనా?' … 'భోజనంలో {MEAL} కేలరీలు. ఈరోజు {LEFT} మిగిలాయి.'",
+}
+
+
+def fill_numbers(say: str, added_kcal: int, meal_kcal: int, left_kcal: int) -> str:
+    """The LLM writes {ADDED}, {MEAL}, {LEFT}; the server knows the exact numbers (eval: LLM sums were wrong)."""
+    for token, n in (("{ADDED}", added_kcal), ("{MEAL}", meal_kcal), ("{LEFT}", left_kcal)):
+        say = say.replace(token, f"{n:,}")
+    return say
 
 
 def meal_note(ctx: dict[str, Any]) -> str:
