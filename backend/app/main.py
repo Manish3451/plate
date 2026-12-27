@@ -212,14 +212,16 @@ def _routes(app: FastAPI) -> None:
                     rest["id"] = st.add_meal(uid, day, rest, "corrected")
                     s.logged.append(rest)
                     s.logged_kcal += rest["kcal"]
-        if d.log:
-            parsed = {"meal": s.meal, "items": d.log, **total(d.log), "brain": "llm"}
+        already = {i["name"].lower() for m in s.logged for i in m["items"]}
+        fresh = [i for i in d.log if i["name"].lower() not in already]  # never the same food twice (unlog first)
+        if fresh:
+            parsed = {"meal": s.meal, "items": fresh, **total(fresh), "brain": "llm"}
             parsed["id"] = st.add_meal(uid, day, parsed, heard or "photo")
             s.logged.append(parsed)
             s.logged_kcal += parsed["kcal"]
         s.action = "photo" if d.open_camera else None
         s.done = d.done or bool(s.action) or s.turns >= brain.MAX_TURNS
-        return d.say
+        return brain.fill_numbers(d.say, s.logged_kcal, today(st, uid, profile)["left_kcal"])
 
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)

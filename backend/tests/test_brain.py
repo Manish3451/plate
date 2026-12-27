@@ -43,7 +43,7 @@ def test_empty_reply_is_an_error():
 
 def test_prompt_carries_language_and_situation():
     p = system_prompt({"mode": "photo", "meal": "lunch", "lang": "te", "left": 1500, "seen": '[{"name": "Dal"}]'})
-    assert "Telugu script" in p and '"name": "Dal"' in p and "1,500" in p
+    assert "Telugu script" in p and '"name": "Dal"' in p and "{LEFT}" in p  # the server fills the numbers
 
 
 class ScriptedTalker:
@@ -164,3 +164,32 @@ def test_a_correction_replaces_what_was_logged(tmp_path):
     items = sorted((i["name"], i["qty"]) for m in r["today"]["meals"] for i in m["items"])
     assert items == [("Rajma", 1), ("Rice", 2)]
     assert r["today"]["eaten"]["kcal"] == 210 + 400
+
+
+def test_units_are_stripped_from_names():
+    assert brain.plain_name("Dal bowl") == "Dal" and brain.plain_name("Rajma (bowl)") == "Rajma"
+    assert brain.plain_name("Plate") == "Plate"
+    d = read_decision({"say": "ok", "log": [{"name": "Rajma bowl", "qty": 1, "kcal": 400}]})
+    assert d.log[0] == priced("Rajma", 1)  # found in our table: 210 kcal, not the model's 400
+
+
+def test_the_server_fills_in_the_numbers(tmp_path):
+    t = ScriptedTalker(
+        Decision("Lunch?"),
+        Decision("Lunch mein {MEAL} calories. Aaj {LEFT} calories baaki.", log=[priced("Roti", 2)], done=True),
+    )
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "2 roti"}, headers=H).json()
+    assert r["say"] == "Lunch mein 240 calories. Aaj 1,910 calories baaki."
+
+
+def test_the_same_food_is_not_logged_twice(tmp_path):
+    t = ScriptedTalker(
+        Decision("Lunch?"), Decision("Dal.", log=[priced("Dal", 1)]), Decision("Dal.", log=[priced("Dal", 1)])
+    )
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    c.post(f"/api/talk/{sid}/text", json={"text": "dal"}, headers=H)
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "dal and rice"}, headers=H).json()
+    assert r["today"]["eaten"]["kcal"] == 180

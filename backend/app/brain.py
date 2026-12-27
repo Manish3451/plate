@@ -17,6 +17,7 @@ never goes silent.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -33,7 +34,8 @@ LANGUAGE_RULES = {
     "hinglish": "Speak Roman-script Hinglish, the way Indians text: Hindi in English letters mixed with English "
     "('Theek hai, 2 roti aur dal. Aur kuch?'). Never use Devanagari: a voice reads your words aloud.",
     "en": "Speak simple, warm Indian English.",
-    "te": "Speak Telugu in Telugu script (a Telugu voice reads it aloud). Food names may stay in English.",
+    "te": "Speak Telugu in Telugu script (a Telugu voice reads it aloud), food names too (చపాతీ, పప్పు, అన్నం); "
+    "keep only names with no Telugu word in English.",
 }
 
 PROMPT = """You are Plate, a friendly voice assistant that logs what people eat. Everything you say is read aloud.
@@ -56,9 +58,11 @@ How to log food:
   didn't show.
 - After logging, say what you added and its calories, then ask if there's anything else.
 - When they say they are done ("bas", "that's it", "nothing", "no"), set done=true and close with this meal's
-  calories and how many calories are left today.
-- Calories left today: {left}. This number ALREADY counts everything logged so far, in this talk too. Subtract only
-  what you log in this very turn; never subtract earlier foods again.
+  calories and how many calories are left today. If a question of yours is still open, assume one serving, log it,
+  and end anyway.
+- Don't do sums for totals. Write {{MEAL}} for this meal's total calories and {{LEFT}} for calories left today:
+  the app fills in the exact numbers ("Lunch mein {{MEAL}} calories. Aaj {{LEFT}} calories baaki hain.").
+- Food names: the plain food ("Dal", "Rice"), never with the unit in the name ("Dal bowl").
 
 Situation: {situation}
 
@@ -110,6 +114,23 @@ def system_prompt(ctx: dict[str, Any]) -> str:
     )
 
 
+UNIT_WORDS = {"bowl", "bowls", "plate", "plates", "piece", "pieces", "cup", "cups", "glass", "glasses", "slice",
+              "slices", "katori", "serving", "servings"}  # fmt: skip
+
+
+def plain_name(name: str) -> str:
+    """'Dal bowl' / 'Rajma (bowl)' → 'Dal' / 'Rajma': units in names hide foods from our table."""
+    words = re.sub(r"\(.*?\)", " ", name).split()
+    while len(words) > 1 and words[-1].lower() in UNIT_WORDS:
+        words.pop()
+    return " ".join(words) or name
+
+
+def fill_numbers(say: str, meal_kcal: int, left_kcal: int) -> str:
+    """The LLM writes {MEAL} and {LEFT}; the server knows the exact numbers (LLMs get sums wrong)."""
+    return say.replace("{MEAL}", f"{meal_kcal:,}").replace("{LEFT}", f"{left_kcal:,}")
+
+
 def read_decision(data: dict[str, Any]) -> Decision:
     """The LLM's JSON → a checked Decision."""
     say = str(data.get("say") or "").strip()[:400]
@@ -122,7 +143,7 @@ def read_decision(data: dict[str, Any]) -> Decision:
             kcal = float(i.get("kcal", 0))
             if not str(i.get("name", "")).strip() or not 0 < qty <= 20 or not 0 <= kcal <= 3000:
                 continue
-            log.append(priced(str(i["name"]), qty, kcal, float(i.get("protein_g", 0))))
+            log.append(priced(plain_name(str(i["name"])), qty, kcal, float(i.get("protein_g", 0))))
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     meal = data.get("meal") if data.get("meal") in MEALS else None
