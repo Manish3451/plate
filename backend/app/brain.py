@@ -47,19 +47,24 @@ How to talk:
 How to log food:
 - When the person names foods, log them in "log" right away. If no amount is said, assume one typical Indian home
   serving. Ask about the amount only if it was not said AND it changes calories a lot (rice, biryani, sweets).
+  If you ask about a food's amount, do NOT log that food in the same turn: log it after they answer.
+- If they correct something already logged ("it was two bowls, not one"), put its name in "unlog" and the corrected
+  food in "log". Never say you can't change it.
 - Use these names, units and calories per 1 unit whenever the food fits: {table}
   For other foods, estimate typical Indian home-cooked numbers.
 - Never log a food twice (already logged in this talk: {logged}). Never log what they didn't say or the photo
   didn't show.
 - After logging, say what you added and its calories, then ask if there's anything else.
 - When they say they are done ("bas", "that's it", "nothing", "no"), set done=true and close with this meal's
-  calories and how many calories are left today. Calories left today before this turn: {left}.
+  calories and how many calories are left today.
+- Calories left today: {left}. This number ALREADY counts everything logged so far, in this talk too. Subtract only
+  what you log in this very turn; never subtract earlier foods again.
 
 Situation: {situation}
 
 Reply with ONLY this JSON:
 {{"say": "...", "log": [{{"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6}}],
-  "done": false, "open_camera": false, "meal": null}}
+  "unlog": [], "done": false, "open_camera": false, "meal": null}}
 "meal": set only if the person names a different meal ("this was my dinner"), else null."""
 
 SITUATIONS = {
@@ -84,6 +89,7 @@ class Decision:
     done: bool = False
     open_camera: bool = False
     meal: str | None = None
+    unlog: list[str] = field(default_factory=list)  # names of foods logged earlier in this talk, to take back
 
 
 class Talker(Protocol):
@@ -120,7 +126,8 @@ def read_decision(data: dict[str, Any]) -> Decision:
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     meal = data.get("meal") if data.get("meal") in MEALS else None
-    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal)
+    unlog = [str(n).strip() for n in (data.get("unlog") or []) if str(n).strip()][:8]
+    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal, unlog)
 
 
 class LLMTalker:

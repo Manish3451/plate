@@ -70,7 +70,9 @@ def main(model: str | None) -> None:
     if not s.use_llm:
         sys.exit("LLM_API_KEY is missing in backend/.env")
     print("model:", s.llm_model)
-    c = TestClient(create_app(s))
+    # Entered (like `with`), so every request runs on ONE event loop, as on the real server. Without it each
+    # request gets a new loop, and the LLM client's open connection (made on the first loop) breaks.
+    c = TestClient(create_app(s)).__enter__()
     passed, turn_ms = 0, []
     for n, case in enumerate(CASES, 1):
         h = {"X-User-Id": f"u-talk-eval-{n:03d}"}
@@ -96,7 +98,7 @@ def main(model: str | None) -> None:
             foods = foods and sum(i["qty"] for i in items if food.lower() in i["name"].lower()) == q
         if case.get("meal"):
             foods = foods and all(m["meal"] == case["meal"] for m in meals)
-        says = " ".join(lines)
+        says = " ".join(line.split("] → ")[-1] for line in lines)  # Plate's words only, not the person's
         script = not DEVANAGARI.search(says) if case["lang"] == "hinglish" else True
         if case["lang"] == "te":
             script = bool(TELUGU.search(says))

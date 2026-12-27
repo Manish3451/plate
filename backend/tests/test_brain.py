@@ -149,3 +149,18 @@ def test_llm_talker_sends_history_and_reads_json():
     d = asyncio.run(talker.reply([{"role": "assistant", "content": "Lunch mein kya khaya?"}], "", ctx))
     assert seen["messages"][0]["role"] == "system" and seen["messages"][-1]["content"] == "(silence)"
     assert d.log[0]["kcal"] == 240
+
+
+def test_a_correction_replaces_what_was_logged(tmp_path):
+    t = ScriptedTalker(
+        Decision("Lunch?"),
+        Decision("Added rice and rajma, 410 calories.", log=[priced("Rice", 1), priced("Rajma", 1)]),
+        Decision("Fixed: two bowls of rice.", log=[priced("Rice", 2)], unlog=["rice"]),
+    )
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    c.post(f"/api/talk/{sid}/text", json={"text": "rice and rajma"}, headers=H)
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "two bowls of rice"}, headers=H).json()
+    items = sorted((i["name"], i["qty"]) for m in r["today"]["meals"] for i in m["items"])
+    assert items == [("Rajma", 1), ("Rice", 2)]
+    assert r["today"]["eaten"]["kcal"] == 210 + 400

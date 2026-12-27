@@ -197,9 +197,24 @@ def _routes(app: FastAPI) -> None:
         s.history.append({"role": "assistant", "content": d.say})
         s.turns += 1
         s.meal = d.meal or s.meal
+        day = local_now(profile).date().isoformat()
+        if d.unlog:  # a correction: take those foods out of what this talk saved
+            gone = {brain.priced(n, 1)["name"].lower() for n in d.unlog}
+            for entry in list(s.logged):
+                keep = [i for i in entry["items"] if i["name"].lower() not in gone]
+                if len(keep) == len(entry["items"]):
+                    continue
+                st.delete_meal(uid, entry["id"])
+                s.logged.remove(entry)
+                s.logged_kcal -= entry["kcal"]
+                if keep:
+                    rest = {"meal": entry["meal"], "items": keep, **total(keep), "brain": "llm"}
+                    rest["id"] = st.add_meal(uid, day, rest, "corrected")
+                    s.logged.append(rest)
+                    s.logged_kcal += rest["kcal"]
         if d.log:
             parsed = {"meal": s.meal, "items": d.log, **total(d.log), "brain": "llm"}
-            st.add_meal(uid, local_now(profile).date().isoformat(), parsed, heard or "photo")
+            parsed["id"] = st.add_meal(uid, day, parsed, heard or "photo")
             s.logged.append(parsed)
             s.logged_kcal += parsed["kcal"]
         s.action = "photo" if d.open_camera else None
