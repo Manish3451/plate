@@ -26,6 +26,7 @@ export function TodayScreen(props: {
   onSettings: () => void;
   onTalk: (meal: string | null) => void; // conversation mode (only when Earshot's voice is on)
   onPhoto: (meal: string | null) => void; // show Plate the plate
+  onEdit: (meal: string) => void; // change amounts, remove a food, reset the meal
 }) {
   const { today } = props;
   const [phase, setPhase] = useState<Phase>("idle");
@@ -175,15 +176,29 @@ export function TodayScreen(props: {
           const what = meals.flatMap((m) => m.items.map((i) => i.name + qtyShort(i.qty)));
           const reminder = row.id !== "snack" && row.id !== "brunch" ? today.times[row.id] : null;
           return (
-            <div key={row.id} className="flex items-center gap-3 border-b border-[#f0eee7] px-4 py-3.5 last:border-b-0">
+            <button
+              type="button"
+              key={row.id}
+              disabled={meals.length === 0}
+              onClick={() => props.onEdit(row.id)}
+              aria-label={meals.length ? `Edit ${row.name.toLowerCase()}` : undefined}
+              className="flex w-full items-center gap-3 border-b border-[#f0eee7] px-4 py-3.5 text-left last:border-b-0 disabled:cursor-default"
+            >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[15px] font-medium">{row.name}</span>
                 <span className="truncate text-[13px] text-muted">
                   {what.length ? what.join(", ") : reminder?.on ? `Reminder at ${reminder.time}` : "Not logged yet"}
                 </span>
               </div>
-              {meals.length > 0 && <span className="text-sm font-medium">{kcal.toLocaleString("en-IN")} kcal</span>}
-            </div>
+              {meals.length > 0 && (
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {kcal.toLocaleString("en-IN")} kcal
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b6a64" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                </span>
+              )}
+            </button>
           );
         })}
       </Card>

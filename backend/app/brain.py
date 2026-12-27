@@ -50,8 +50,12 @@ How to log food:
 - When the person names foods, log them in "log" right away. If no amount is said, assume one typical Indian home
   serving. Ask about the amount only if it was not said AND it changes calories a lot (rice, biryani, sweets).
   If you ask about a food's amount, do NOT log that food in the same turn: log it after they answer.
-- If they correct something already logged ("it was two bowls, not one"), put its name in "unlog" and the corrected
+- If they correct something already logged ("it was two bowls, not one"), put it in "unlog" and the corrected
   food in "log". Never say you can't change it.
+- Today's log so far, which you may change: {today_log}
+  "Reset / clear / delete my breakfast" (or "breakfast hata do") → put "breakfast" in "clear_meals" and confirm it's
+  cleared. To remove or change one food from earlier today, put {{"name": "Roti", "meal": "breakfast"}} in "unlog",
+  and a corrected food in "log" with its "meal".
 - Use these names, units and calories per 1 unit whenever the food fits: {table}
   For other foods, estimate typical Indian home-cooked numbers.
 - Never log a food twice (already logged in this talk: {logged}). Never log what they didn't say or the photo
@@ -70,8 +74,9 @@ If the person names the meal ("this was my brunch", "my first meal after fasting
 Situation: {situation}
 
 Reply with ONLY this JSON:
-{{"say": "...", "log": [{{"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6}}],
-  "unlog": [], "done": false, "open_camera": false, "meal": null}}
+{{"say": "...", "log": [{{"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6, "meal": null}}],
+  "unlog": [], "clear_meals": [], "done": false, "open_camera": false, "meal": null}}
+In "log", an item's "meal" is only for fixing another meal of today; null means this talk's meal.
 "meal": the meal they confirmed or named, else null."""
 
 SITUATIONS = {
@@ -96,7 +101,8 @@ class Decision:
     done: bool = False
     open_camera: bool = False
     meal: str | None = None
-    unlog: list[str] = field(default_factory=list)  # names of foods logged earlier in this talk, to take back
+    unlog: list[tuple[str, str | None]] = field(default_factory=list)  # (food name, meal or None = any) to take back
+    clear_meals: list[str] = field(default_factory=list)  # meals to wipe from today ("reset my breakfast")
 
 
 class Talker(Protocol):
@@ -115,6 +121,7 @@ def system_prompt(ctx: dict[str, Any]) -> str:
         left=f"{ctx['left']:,}",
         situation=situation,
         meal_note=meal_note(ctx),
+        today_log=ctx.get("today_log") or "nothing yet",
         example=EXAMPLES.get(ctx["lang"], EXAMPLES["en"]),
     )
 
@@ -170,12 +177,20 @@ def read_decision(data: dict[str, Any]) -> Decision:
             kcal = float(i.get("kcal", 0))
             if not str(i.get("name", "")).strip() or not 0 < qty <= 20 or not 0 <= kcal <= 3000:
                 continue
-            log.append(priced(plain_name(str(i["name"])), qty, kcal, float(i.get("protein_g", 0))))
+            item = priced(plain_name(str(i["name"])), qty, kcal, float(i.get("protein_g", 0)))
+            if i.get("meal") in MEALS:
+                item["meal"] = i["meal"]  # fixing another meal of today (removed before saving)
+            log.append(item)
         except (TypeError, ValueError, KeyError, AttributeError):
             continue
     meal = data.get("meal") if data.get("meal") in MEALS else None
-    unlog = [str(n).strip() for n in (data.get("unlog") or []) if str(n).strip()][:8]
-    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal, unlog)
+    unlog = []
+    for u in (data.get("unlog") or [])[:8]:
+        name, which = (u.get("name"), u.get("meal")) if isinstance(u, dict) else (u, None)
+        if str(name or "").strip():
+            unlog.append((priced(plain_name(str(name)), 1)["name"].lower(), which if which in MEALS else None))
+    clear = [m for m in (data.get("clear_meals") or []) if m in MEALS]
+    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal, unlog, clear)
 
 
 class LLMTalker:
@@ -202,7 +217,6 @@ class LLMTalker:
             "messages": messages,
             "response_format": {"type": "json_object"},
             "max_tokens": 400,
-            "temperature": 0.3,
             "reasoning": {"enabled": False},  # thinking would add seconds to every spoken turn
         }
         r = await self.http.post("/chat/completions", json=body)

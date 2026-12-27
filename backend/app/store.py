@@ -132,6 +132,19 @@ class Store:
         self._commit()
         return int(cur.lastrowid)
 
+    def set_items(self, uid: str, meal_id: int, items: list[dict[str, Any]]) -> None:
+        """Replace a logged entry's foods (an edit). No foods left = the entry is deleted."""
+        if not items:
+            self.delete_meal(uid, meal_id)
+            return
+        kcal = round(sum(i["kcal"] for i in items))
+        protein = round(sum(i["protein_g"] for i in items), 1)
+        self.db.execute(
+            "UPDATE meals SET items = ?, kcal = ?, protein_g = ? WHERE id = ? AND user_id = ?",
+            (json.dumps(items), kcal, protein, meal_id, uid),
+        )
+        self._commit()
+
     def delete_meal(self, uid: str, meal_id: int) -> bool:
         cur = self.db.execute("DELETE FROM meals WHERE id = ? AND user_id = ?", (meal_id, uid))
         self._commit()

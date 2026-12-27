@@ -10,7 +10,7 @@ type Line = { who: "app" | "you"; text: string };
 const STATUS: Record<State, string> = {
   starting: "Starting…",
   speaking: "Speaking…",
-  listening: "Listening… just talk",
+  listening: "Listening… tap the circle when you're done",
   thinking: "Thinking…",
   ended: "Done",
 };
@@ -38,6 +38,7 @@ export function TalkScreen(props: {
   const action = useRef<string | null>(null);
   const first = useRef(props.first); // a photo's first line is used once (a restart asks the server again)
   const stopRef = useRef<() => void>(() => undefined);
+  const endTurnRef = useRef<() => void>(() => undefined);
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export function TalkScreen(props: {
       },
     });
     stopRef.current = convo.stop;
+    endTurnRef.current = convo.endTurn;
     convo.finished
       .then(() => {
         if (action.current === "photo") onPhoto.current(); // "photo" was said: straight to the camera
@@ -172,9 +174,12 @@ export function TalkScreen(props: {
         <PrimaryButton onClick={() => props.onEnd(lastToday.current)}>Back to today</PrimaryButton>
       ) : (
         <div className="flex flex-col items-center gap-3 pb-2">
-          <div
-            aria-hidden="true"
-            className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-accent transition-shadow duration-100"
+          <button
+            type="button"
+            aria-label="I'm done talking"
+            disabled={state !== "listening" || props.voice.engine === "phone"}
+            onClick={() => endTurnRef.current()}
+            className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-accent transition-shadow duration-100 disabled:cursor-default"
             style={{ boxShadow: `0 0 0 ${ring}px ${state === "listening" ? "#d5e1db" : "#e3eae6"}` }}
           >
             {state === "speaking" ? (
@@ -188,9 +193,13 @@ export function TalkScreen(props: {
                 <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
               </svg>
             )}
-          </div>
+          </button>
           <span className="text-sm font-medium" aria-live="polite">
-            {slow && state === "starting" ? "Waking up the voice, the first time takes about a minute…" : STATUS[state]}
+            {slow && state === "starting"
+              ? "Waking up the voice, the first time takes about a minute…"
+              : state === "listening" && props.voice.engine === "phone"
+                ? "Listening… just talk" // the phone's recognizer ends the turn itself
+                : STATUS[state]}
           </span>
         </div>
       )}

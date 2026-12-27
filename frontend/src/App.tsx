@@ -16,6 +16,7 @@ import { LoggedScreen } from "./screens/LoggedScreen";
 import { TimesScreen } from "./screens/Times";
 import { TalkScreen } from "./screens/TalkScreen";
 import { CameraScreen } from "./screens/CameraScreen";
+import { EditMealScreen } from "./screens/EditMealScreen";
 import { TodayScreen } from "./screens/Today";
 import { Screen } from "./components/ui";
 
@@ -27,7 +28,8 @@ type View =
   | { name: "today"; draft: string }
   | { name: "logged"; result: Logged }
   | { name: "talk"; meal: string | null; mode?: "meal" | "greet"; first?: TalkReply; photoUrl?: string }
-  | { name: "camera"; meal: string | null };
+  | { name: "camera"; meal: string | null }
+  | { name: "edit"; meal: string };
 
 const DEFAULT_TIMES: Times = {
   breakfast: { time: "08:30", on: true },
@@ -111,6 +113,17 @@ export function App() {
           onDone={load}
         />
       );
+    case "edit":
+      return today ? (
+        <EditMealScreen
+          meal={view.meal}
+          today={today}
+          onDone={(t) => {
+            setToday(t);
+            setView({ name: "today", draft: "" });
+          }}
+        />
+      ) : null;
     case "camera":
       return (
         <CameraScreen
@@ -153,6 +166,7 @@ export function App() {
           onSettings={() => setView({ name: "times", mode: "settings" })}
           onTalk={(meal) => setView({ name: "talk", meal })}
           onPhoto={(meal) => setView({ name: "camera", meal })}
+          onEdit={(meal) => setView({ name: "edit", meal })}
         />
       ) : null;
   }

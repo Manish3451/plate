@@ -35,9 +35,14 @@ export interface ConversationOptions {
   listen?: Omit<ListenOptions, "signal" | "onLevel">;
 }
 
-/** Runs a whole conversation. Call the returned stop() to end it early. */
-export function startConversation(opts: ConversationOptions): { stop: () => void; finished: Promise<void> } {
+/** Runs a whole conversation. stop() ends it early; endTurn() = "I'm done talking" for the current turn. */
+export function startConversation(opts: ConversationOptions): {
+  stop: () => void;
+  endTurn: () => void;
+  finished: Promise<void>;
+} {
   const abort = new AbortController();
+  let turnDone = new AbortController();
   const { signal } = abort;
   const set = (s: State) => opts.onState?.(s);
 
@@ -60,7 +65,13 @@ export function startConversation(opts: ConversationOptions): { stop: () => void
           const text = await hearWithPhone(phone, signal, opts.onPartial);
           heard = text ? { text } : null;
         } else {
-          const audio = await listenOnce(mic as MediaStream, { ...opts.listen, onLevel: opts.onLevel, signal });
+          turnDone = new AbortController();
+          const audio = await listenOnce(mic as MediaStream, {
+            ...opts.listen,
+            onLevel: opts.onLevel,
+            signal,
+            finish: turnDone.signal,
+          });
           heard = audio ? { audio } : null;
         }
         if (signal.aborted) break;
@@ -73,5 +84,5 @@ export function startConversation(opts: ConversationOptions): { stop: () => void
     }
   })();
 
-  return { stop: () => abort.abort(), finished };
+  return { stop: () => abort.abort(), endTurn: () => turnDone.abort(), finished };
 }

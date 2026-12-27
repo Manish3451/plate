@@ -99,6 +99,15 @@ class MealIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
 
 
+class EditItem(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    qty: float = Field(gt=0, le=20)
+
+
+class EditIn(BaseModel):
+    items: list[EditItem] = Field(max_length=20)  # the foods to keep, with their new amounts
+
+
 class SpeakIn(BaseModel):
     text: str = Field(min_length=1, max_length=300)
 
@@ -200,6 +209,10 @@ def _routes(app: FastAPI) -> None:
             "time": local_now(profile).strftime("%H:%M"),
             "meal_sure": s.meal_sure,
             "logged_today": sorted({m["meal"] for m in st.day_meals(uid, local_now(profile).date().isoformat())}),
+            "today_log": "; ".join(
+                f"{m['meal']}: " + ", ".join(f"{i['qty']:g} {i['name']}" for i in m["items"])
+                for m in st.day_meals(uid, local_now(profile).date().isoformat())
+            ),
             "seen": s.photo_seen,
             "problem": s.problem,
         }
@@ -216,24 +229,29 @@ def _routes(app: FastAPI) -> None:
             s.meal = d.meal
         if d.meal:
             s.meal_sure = True
-        if d.unlog:  # a correction: take those foods out of what this talk saved
-            gone = {brain.priced(n, 1)["name"].lower() for n in d.unlog}
-            for entry in list(s.logged):
-                keep = [i for i in entry["items"] if i["name"].lower() not in gone]
-                if len(keep) == len(entry["items"]):
+        if d.unlog or d.clear_meals:  # a correction or "reset my breakfast": edit today's log
+            talk_ids = {e["id"] for e in s.logged}
+            for row in st.day_meals(uid, day):
+                if row["meal"] in d.clear_meals:
+                    st.delete_meal(uid, row["id"])
                     continue
-                st.delete_meal(uid, entry["id"])
-                s.logged.remove(entry)
-                s.logged_kcal -= entry["kcal"]
-                if keep:
-                    rest = {"meal": entry["meal"], "items": keep, **total(keep), "brain": "llm"}
-                    rest["id"] = st.add_meal(uid, day, rest, "corrected")
-                    s.logged.append(rest)
-                    s.logged_kcal += rest["kcal"]
-        already = {i["name"].lower() for m in s.logged for i in m["items"]}
-        fresh = [i for i in d.log if i["name"].lower() not in already]  # never the same food twice (unlog first)
-        if fresh:
-            parsed = {"meal": s.meal, "items": fresh, **total(fresh), "brain": "llm"}
+                keep = [
+                    i for i in row["items"]
+                    if not any(i["name"].lower() == n and w in (None, row["meal"]) for n, w in d.unlog)
+                ]  # fmt: skip
+                if len(keep) != len(row["items"]):
+                    st.set_items(uid, row["id"], keep)
+            rows = {r["id"]: r for r in st.day_meals(uid, day)}
+            s.logged = [
+                {"id": i, "meal": r["meal"], "items": r["items"], **total(r["items"]), "brain": "llm"}
+                for i, r in rows.items() if i in talk_ids
+            ]  # fmt: skip
+            s.logged_kcal = sum(e["kcal"] for e in s.logged)
+        already = {(i["name"].lower(), m["meal"]) for m in s.logged for i in m["items"]}
+        fresh = [i for i in d.log if (i["name"].lower(), i.get("meal") or s.meal) not in already]  # no repeats
+        for meal in dict.fromkeys(i.get("meal") or s.meal for i in fresh):  # usually one meal; a fix may add another
+            items = [{k: v for k, v in i.items() if k != "meal"} for i in fresh if (i.get("meal") or s.meal) == meal]
+            parsed = {"meal": meal, "items": items, **total(items), "brain": "llm"}
             parsed["id"] = st.add_meal(uid, day, parsed, heard or "photo")
             s.logged.append(parsed)
             s.logged_kcal += parsed["kcal"]
@@ -461,6 +479,35 @@ def _routes(app: FastAPI) -> None:
             raise HTTPException(422, "not a push subscription")
         s.set_push(uid, subscription)
         return {"ok": True}
+
+    @app.put("/api/meal/{meal_id}")
+    def edit_meal(meal_id: int, body: EditIn, request: Request, uid: str = Depends(user_id)) -> dict:
+        """The edit screen: new amounts (or foods removed). Known foods are re-priced from our table; others scale."""
+        s = store(request)
+        profile = profile_or_404(s, uid)
+        row = next((m for m in s.day_meals(uid, local_now(profile).date().isoformat()) if m["id"] == meal_id), None)
+        if row is None:
+            raise HTTPException(404, "no such meal today")
+        old = {i["name"].lower(): i for i in row["items"]}
+        items = []
+        for e in body.items:
+            was = old.get(e.name.lower())
+            if was is None:
+                raise HTTPException(422, f"{e.name} is not in this meal")
+            per = was["qty"] or 1
+            items.append(photo.priced(was["name"], e.qty, was["kcal"] * e.qty / per, was["protein_g"] * e.qty / per))
+        s.set_items(uid, meal_id, items)
+        return today(s, uid, profile)
+
+    @app.delete("/api/meals/{meal}")
+    def clear_meal(meal: str, request: Request, uid: str = Depends(user_id)) -> dict:
+        """'Reset breakfast': removes everything logged for that meal today."""
+        s = store(request)
+        profile = profile_or_404(s, uid)
+        for m in s.day_meals(uid, local_now(profile).date().isoformat()):
+            if m["meal"] == meal:
+                s.delete_meal(uid, m["id"])
+        return today(s, uid, profile)
 
     @app.delete("/api/meal/{meal_id}")
     def delete_meal(meal_id: int, request: Request, uid: str = Depends(user_id)) -> dict:
