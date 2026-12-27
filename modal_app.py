@@ -10,7 +10,7 @@ to sleep (it waits 5 minutes before sleeping) and would bill all day. The job re
 Deploy (from projects/10-plate):
     cd frontend && npm run build && cd ..          # writes backend/static
     ~/.local/bin/modal deploy modal_app.py
-Secrets live in the Modal secret "plate-app" (SPEECH_TOKEN, VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, CRON_SECRET),
+Secrets live in the Modal secret "plate-app" (SPEECH_TOKEN, VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, CRON_SECRET, LLM_API_KEY for the photo brain),
 never in this file.
 """
 
@@ -36,7 +36,7 @@ image = (
         "cd /app && uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt"
         " && uv pip install --system -r requirements.txt"
     )
-    .env({"SPEECH_URL": SPEECH_URL, "PLATE_DB": DB, "PLATE_BRAIN": "simulated", "PYTHONUNBUFFERED": "1"})
+    .env({"SPEECH_URL": SPEECH_URL, "PLATE_DB": DB, "PLATE_BRAIN": "simulated", "PLATE_VISION": "llm", "PYTHONUNBUFFERED": "1"})
     .add_local_dir(HERE / "backend" / "app", "/app/app", ignore=["__pycache__"])
     .add_local_dir(HERE / "backend" / "static", "/app/static")
 )

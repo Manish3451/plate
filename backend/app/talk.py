@@ -82,7 +82,10 @@ def spoken_items(items: list[dict[str, Any]], lang: str = languages.DEFAULT) -> 
     for i in items:
         name = i["name"].lower()
         q = i["qty"]
-        if lang == "en" and q > 1 and not name.endswith("s"):
+        unit = i.get("unit", "")
+        if lang == "en" and q > 1 and unit in ("bowl", "plate", "glass", "cup"):
+            name = f"{unit}s of {name}"  # "2 bowls of sambar", not "2 sambars"
+        elif lang == "en" and q > 1 and not name.endswith("s"):
             name += "s"  # "2 eggs" in English; Hinglish says "2 roti"
         parts.append(name if q == 1 else L(lang)["half"].format(name=name) if q == 0.5 else f"{q:g} {name}")
     return ", ".join(parts)

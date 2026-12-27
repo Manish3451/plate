@@ -220,3 +220,8 @@ def test_telugu_talk_uses_the_phone_not_earshot(client):
     r = client.post(f"/api/talk/{r['session_id']}/text", json={"text": "రెండు చపాతీలు పప్పు"}, headers=H).json()
     assert r["say"].startswith("సరే: 2 roti, dal.") and r["today"]["eaten"]["kcal"] == 420
     assert len(client.spoken) == before  # Earshot's voice was never called for Telugu
+
+
+def test_english_bowls_are_counted_in_bowls():
+    items = [{"name": "Sambar", "qty": 2.0, "unit": "bowl"}, {"name": "Egg", "qty": 2.0, "unit": "piece"}]
+    assert spoken_items(items, "en") == "2 bowls of sambar, 2 eggs"
