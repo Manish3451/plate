@@ -121,6 +121,16 @@ cd frontend && npm run build && cd .. && modal deploy modal_app.py
 
 Secrets live in the Modal secret `plate-app`; data lives in the Modal volume `plate-data`.
 
+**Logs.** Each talk turn writes one `transcript` line (what speech recognition heard, and Plate's answer) and one
+`timing` line (seconds spent in speech-to-text, the LLM and the voice):
+
+```bash
+modal app logs plate | grep transcript    # the last 100 log lines; add -f to watch live
+modal app logs plate | grep timing
+```
+
+Transcripts are what people said about their meals, so they stay in the server logs only and are never committed.
+
 ## Known limits
 
 - **No login yet.** Each phone gets a random id, so clearing the browser's data loses your log.

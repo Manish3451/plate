@@ -308,6 +308,15 @@ def _routes(app: FastAPI) -> None:
         return brain.fill_numbers(d.say, added, s.logged_kcal, today(st, uid, profile)["left_kcal"])
 
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
+        """One turn, plus a transcript line in the logs: what was heard and what Plate answered.
+        Read them with: modal app logs plate | grep transcript"""
+        out = await _talk_turn(request, uid, s, heard)
+        source = "earshot" if request.url.path.endswith("/voice") else "phone/typed"
+        line = {"talk": s.id[:6], "lang": s.lang, "mode": s.mode, "via": source, "heard": heard, "say": out["say"]}
+        print("transcript " + json.dumps(line, ensure_ascii=False), flush=True)
+        return out
+
+    async def _talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)
         profile = profile_or_404(st, uid)
         if s.mode == "camera":
