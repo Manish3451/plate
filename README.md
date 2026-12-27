@@ -16,7 +16,7 @@ Plate:  "Theek hai, 2 roti aur dal add kar diya, 420 calories. Aur kuch?"
 You:    "bas"
 Plate:  "Lunch mein 420 calories. Aaj 1,730 baaki hain."
 ```
-<sub>A real transcript from the talk eval (run 4, Claude Haiku 5.5).</sub>
+<sub>Replies copied from a real talk-eval run (Claude Haiku 5.5, run 4); the opening line is shortened.</sub>
 
 ## Features
 
