@@ -18,6 +18,8 @@ import base64
 import json
 import logging
 import mimetypes
+import time
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -52,6 +54,20 @@ from app.talk import (
 from app.targets import daily_targets
 
 log = logging.getLogger("plate")
+
+
+@asynccontextmanager
+async def timed(request: Request, step: str):
+    """Adds this step's seconds to the request's timing line (stt / llm / tts / vision): see the middleware."""
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        timing = getattr(request.state, "timing", None)
+        if timing is not None:
+            timing[step] = timing.get(step, 0.0) + time.perf_counter() - t0
+
+
 MAX_AUDIO = 2_000_000  # ~1 minute of compressed speech; more is not a meal description
 
 
@@ -71,6 +87,20 @@ def create_app(
     app.state.talker = talker or brain.make_talker(settings)  # None: the fixed rules in talk.py
     app.state.settings = settings
     app.state.talks = Sessions()
+
+    @app.middleware("http")
+    async def timing_line(request: Request, call_next):
+        """One log line per talk/photo request: where the seconds went. Read with `modal app logs plate`."""
+        if not request.url.path.startswith("/api/talk"):
+            return await call_next(request)
+        request.state.timing = {}
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        steps = " ".join(f"{k}={v:.2f}s" for k, v in request.state.timing.items())
+        kind = request.url.path.rsplit("/", 1)[-1] if request.url.path.count("/") > 3 else request.url.path[10:]
+        print(f"timing {kind}: total={time.perf_counter() - t0:.2f}s {steps}", flush=True)
+        return response
+
     _routes(app)
     _frontend(app, Path(settings.static_dir))
     return app
@@ -182,7 +212,8 @@ def _routes(app: FastAPI) -> None:
             lg = languages.get(lang)
             if lg.engine != "earshot":
                 return None  # this language is spoken by the phone's own voice
-            wav = await request.app.state.speech.speak(text, language=lg.tts_language, voice=lg.voice)
+            async with timed(request, "tts"):
+                wav = await request.app.state.speech.speak(text, language=lg.tts_language, voice=lg.voice)
             return base64.b64encode(wav).decode()
         except (SpeechUnavailable, httpx.HTTPError):
             return None
@@ -220,7 +251,8 @@ def _routes(app: FastAPI) -> None:
             "problem": s.problem,
             "said": s.said,
         }
-        d = await request.app.state.talker.reply(s.history, heard, ctx)
+        async with timed(request, "llm"):
+            d = await request.app.state.talker.reply(s.history, heard, ctx)
         if heard is not None:
             s.history.append({"role": "user", "content": heard.strip() or "(silence)"})
         s.history.append({"role": "assistant", "content": d.say})
@@ -368,7 +400,8 @@ def _routes(app: FastAPI) -> None:
         s.meal_sure = sure
         s.said = said.strip()[:500]  # "it's pongal, 2 bowls", said while aiming the camera
         try:
-            look = await request.app.state.vision.look(image, mime)
+            async with timed(request, "vision"):
+                look = await request.app.state.vision.look(image, mime)
         except (httpx.HTTPError, ValueError, KeyError):
             look = photo.Look(brain="failed")  # the brain failed: fall back to asking, never to an error screen
         seen = [{"name": x.item["name"], "qty": x.item["qty"], "unit": x.item["unit"]} for x in look.items]
@@ -411,7 +444,9 @@ def _routes(app: FastAPI) -> None:
         if audio:  # an empty body means "the person said nothing" (the app heard only silence)
             try:
                 lg = languages.get(s.lang)
-                heard = ((await request.app.state.speech.hear(audio, lg.stt_language)).get("text") or "").strip()[:500]
+                async with timed(request, "stt"):
+                    result = await request.app.state.speech.hear(audio, lg.stt_language)
+                heard = (result.get("text") or "").strip()[:500]
             except SpeechUnavailable as e:
                 raise HTTPException(503, "voice service is off") from e
             except httpx.HTTPError as e:
