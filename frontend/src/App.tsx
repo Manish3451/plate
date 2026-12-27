@@ -128,6 +128,7 @@ export function App() {
       return (
         <CameraScreen
           meal={view.meal}
+          voice={today && canTalk(health, today) ? today.voice : null}
           onTaken={(first, photoUrl) => {
             if (first.today) setToday(first.today);
             setView({ name: "talk", meal: view.meal, first, photoUrl });

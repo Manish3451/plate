@@ -55,13 +55,14 @@ class TalkSession:
     logged: list[dict[str, Any]] = field(default_factory=list)  # each turn's parsed result that was saved
     done: bool = False
     meal_sure: bool = True  # False: the clock's guess; the LLM asks which meal it was
-    mode: str = "meal"  # meal (asks about one meal) | greet (opens the app: talk, or say "photo")
+    mode: str = "meal"  # meal | greet (app opens: talk, or say "photo") | camera (talking while aiming)
     action: str | None = None  # "photo": the app should open the camera now
     pending: list[dict[str, Any]] = field(default_factory=list)  # foods seen in a photo, not logged yet
     questions: list[dict[str, Any]] = field(default_factory=list)  # what to ask about them (app/photo.py)
     history: list[dict[str, str]] = field(default_factory=list)  # the talk so far, for the LLM brain
     photo_seen: str = ""  # what the photo showed, for the LLM brain (JSON)
     problem: str = ""  # why a photo couldn't be read
+    said: str = ""  # what they said while aiming the camera, for the photo step
     created: float = field(default_factory=time.monotonic)
 
 
@@ -102,6 +103,10 @@ def opening_line(meal: str, lang: str = languages.DEFAULT) -> str:
 
 def greeting_line(lang: str = languages.DEFAULT) -> str:
     return L(lang)["greet"]
+
+
+def camera_line(lang: str = languages.DEFAULT, ok: bool = False) -> str:
+    return L(lang)["camera_ok" if ok else "camera"]
 
 
 def question_line(s: TalkSession) -> str:

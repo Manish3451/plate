@@ -41,7 +41,13 @@ export interface Voice {
 export interface Logged {
   heard: string;
   meal_id: number | null;
-  parsed: { meal: string; items: Item[]; kcal: number; protein_g: number; brain: string };
+  parsed: {
+    meal: string;
+    items: Item[];
+    kcal: number;
+    protein_g: number;
+    brain: string;
+  };
   say: string;
   today: Today;
 }
@@ -83,7 +89,12 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  raw?: Blob,
+): Promise<T> {
   const headers: Record<string, string> = { "X-User-Id": userId() };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await fetch(path, {
@@ -93,38 +104,78 @@ async function call<T>(method: string, path: string, body?: unknown, raw?: Blob)
   });
   if (!res.ok) {
     const detail = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new ApiError(res.status, typeof detail.detail === "string" ? detail.detail : "Something went wrong");
+    throw new ApiError(
+      res.status,
+      typeof detail.detail === "string"
+        ? detail.detail
+        : "Something went wrong",
+    );
   }
-  return res.headers.get("content-type")?.includes("json") ? res.json() : (res.blob() as Promise<T>);
+  return res.headers.get("content-type")?.includes("json")
+    ? res.json()
+    : (res.blob() as Promise<T>);
 }
 
 export const api = {
   health: () => call<Health>("GET", "/api/health"),
   today: () => call<Today>("GET", "/api/today"),
-  setGoal: (goal: Goal, weight_kg: number, target_kg: number | null, lang: string) =>
-    call<{ target: { kcal: number; protein_g: number } }>("POST", "/api/profile", {
-      goal,
-      weight_kg,
-      target_kg,
-      tz: Intl.DateTimeFormat().resolvedOptions().timeZone, // e.g. "Asia/Kolkata": reminders use it
-      lang,
-    }),
-  setLanguage: (lang: string) => call<{ lang: string }>("PUT", "/api/language", { lang }),
-  setTimes: (times: Times) => call<{ times: Times }>("PUT", "/api/reminders", times),
+  setGoal: (
+    goal: Goal,
+    weight_kg: number,
+    target_kg: number | null,
+    lang: string,
+  ) =>
+    call<{ target: { kcal: number; protein_g: number } }>(
+      "POST",
+      "/api/profile",
+      {
+        goal,
+        weight_kg,
+        target_kg,
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone, // e.g. "Asia/Kolkata": reminders use it
+        lang,
+      },
+    ),
+  setLanguage: (lang: string) =>
+    call<{ lang: string }>("PUT", "/api/language", { lang }),
+  setTimes: (times: Times) =>
+    call<{ times: Times }>("PUT", "/api/reminders", times),
   logText: (text: string) => call<Logged>("POST", "/api/meal/text", { text }),
-  logVoice: (audio: Blob) => call<Logged>("POST", "/api/meal/voice", undefined, audio),
+  logVoice: (audio: Blob) =>
+    call<Logged>("POST", "/api/meal/voice", undefined, audio),
   deleteMeal: (id: number) => call<Today>("DELETE", `/api/meal/${id}`),
-  editMeal: (id: number, items: { name: string; qty: number }[]) => call<Today>("PUT", `/api/meal/${id}`, { items }),
+  editMeal: (id: number, items: { name: string; qty: number }[]) =>
+    call<Today>("PUT", `/api/meal/${id}`, { items }),
   clearMeal: (meal: string) => call<Today>("DELETE", `/api/meals/${meal}`),
   speak: (text: string) => call<Blob>("POST", "/api/speak", { text }),
-  savePush: (sub: PushSubscriptionJSON) => call<{ ok: boolean }>("POST", "/api/push", sub),
+  savePush: (sub: PushSubscriptionJSON) =>
+    call<{ ok: boolean }>("POST", "/api/push", sub),
   testPush: () => call<{ sent: boolean }>("POST", "/api/push/test"),
   // conversation mode
-  talkStart: (meal: string | null, mode: "meal" | "greet" = "meal") =>
-    call<TalkReply>("POST", "/api/talk/start", { meal, mode }),
-  talkPhoto: (jpeg: Blob, meal: string | null) =>
-    call<TalkReply>("POST", `/api/talk/photo${meal ? `?meal=${meal}` : ""}`, undefined, jpeg),
+  talkStart: (
+    meal: string | null,
+    mode: "meal" | "greet" | "camera" = "meal",
+  ) => call<TalkReply>("POST", "/api/talk/start", { meal, mode }),
+  // said: what the person told Plate while aiming the camera ("it's pongal, 2 bowls")
+  talkPhoto: (jpeg: Blob, meal: string | null, said = "") => {
+    const q = new URLSearchParams({
+      ...(meal ? { meal } : {}),
+      ...(said ? { said: said.slice(0, 500) } : {}),
+    });
+    return call<TalkReply>(
+      "POST",
+      `/api/talk/photo${q.size ? `?${q}` : ""}`,
+      undefined,
+      jpeg,
+    );
+  },
   talkVoice: (sid: string, wav: Blob | null) =>
-    call<TalkReply>("POST", `/api/talk/${sid}/voice`, undefined, wav ?? new Blob([])), // empty = silence
-  talkText: (sid: string, text: string) => call<TalkReply>("POST", `/api/talk/${sid}/text`, { text }),
+    call<TalkReply>(
+      "POST",
+      `/api/talk/${sid}/voice`,
+      undefined,
+      wav ?? new Blob([]),
+    ), // empty = silence
+  talkText: (sid: string, text: string) =>
+    call<TalkReply>("POST", `/api/talk/${sid}/text`, { text }),
 };

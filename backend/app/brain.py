@@ -90,7 +90,15 @@ SITUATIONS = {
     "their food, and offer two ways: tell you what they ate, or show a photo of their plate. If they want to show "
     "a photo, say you're opening the camera and set open_camera=true and done=true. Otherwise log what they say "
     "for their {meal}.",
-    "photo": "They just took a photo of their {meal}. A vision model saw: {seen}. Each food has 'sure' (0 to 1) "
+    "camera": "The camera is open and they are aiming it at their {meal}; they can talk while aiming. Reply in a "
+    "few words. Log NOTHING (leave log empty): what they say goes to the photo step. If they ask you to take the "
+    'photo (click, take it, le lo, khicho, తీయి, any language), add "camera": "shoot". If they want to close '
+    'the camera or stop, add "camera": "cancel". If they describe the food, say you got it and that they '
+    "can say click when ready. Never mention calories or say you added or logged anything: nothing is saved "
+    "until the photo is taken.",
+    "photo": "They just took a photo of their {meal}. While aiming they said: {said}. Trust what they said over "
+    "the vision guess for names and amounts, and never ask what they already told you. "
+    "A vision model saw: {seen}. Each food has 'sure' (0 to 1) "
     "and maybe a look-alike. If a food is unsure (sure below 0.9) or is easy to mix up (sambar/dal, upma/pongal/"
     "rice, roti/paratha, chole/rajma, curd/raita), ask ONE short question to confirm it before logging it. If "
     "amount_sure is false, ask about the amount. Log the foods you are sure of. Ask at most 3 questions in all.",
@@ -108,6 +116,7 @@ class Decision:
     meal: str | None = None
     unlog: list[tuple[str, str | None]] = field(default_factory=list)  # (food name, meal or None = any) to take back
     clear_meals: list[str] = field(default_factory=list)  # meals to wipe from today ("reset my breakfast")
+    camera: str | None = None  # camera mode: "shoot" = take the photo now, "cancel" = close the camera
 
 
 class Talker(Protocol):
@@ -117,7 +126,11 @@ class Talker(Protocol):
 def system_prompt(ctx: dict[str, Any]) -> str:
     table = "; ".join(f"{f.name} {f.unit} {f.kcal:g} kcal {f.protein_g:g} g protein" for f in FOODS)
     situation = SITUATIONS[ctx["mode"]].format(
-        meal=ctx["meal"], turn=ctx.get("turn", 1), seen=ctx.get("seen", "[]"), problem=ctx.get("problem", "")
+        meal=ctx["meal"],
+        turn=ctx.get("turn", 1),
+        seen=ctx.get("seen", "[]"),
+        problem=ctx.get("problem", ""),
+        said=ctx.get("said") or "nothing",
     )
     return PROMPT.format(
         language=LANGUAGE_RULES.get(ctx["lang"], LANGUAGE_RULES["en"]),
@@ -195,7 +208,8 @@ def read_decision(data: dict[str, Any]) -> Decision:
         if str(name or "").strip():
             unlog.append((priced(plain_name(str(name)), 1)["name"].lower(), which if which in MEALS else None))
     clear = [m for m in (data.get("clear_meals") or []) if m in MEALS]
-    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal, unlog, clear)
+    camera = data.get("camera") if data.get("camera") in ("shoot", "cancel") else None
+    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal, unlog, clear, camera)
 
 
 class LLMTalker:
@@ -240,3 +254,9 @@ class LLMTalker:
 
 def make_talker(settings: Settings) -> Talker | None:
     return LLMTalker(settings) if settings.use_llm else None
+
+
+def camera_say(say: str, fallback: str) -> str:
+    """While aiming nothing is logged, so drop any sentence with a number placeholder ("{ADDED} calories")."""
+    kept = re.sub(r"[^.?!]*\{[A-Z]+\}[^.?!]*[.?!]?\s*", "", say).strip()
+    return kept or fallback

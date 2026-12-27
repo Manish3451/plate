@@ -15,7 +15,7 @@ export async function playReply(
   signal?: AbortSignal,
   phoneLang = "hi-IN", // the phone voice's language when there is no Earshot audio (e.g. "te-IN")
 ): Promise<void> {
-  if (signal?.aborted) return;
+  if (signal?.aborted || (!text.trim() && !audioBase64)) return; // nothing to say: the app stays quiet this turn
   if (audioBase64) {
     const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
@@ -32,7 +32,8 @@ export async function playReply(
       });
       return;
     } catch (e) {
-      if (e instanceof DOMException && e.name === "NotAllowedError") throw new AutoplayBlocked();
+      if (e instanceof DOMException && e.name === "NotAllowedError")
+        throw new AutoplayBlocked();
       // any other problem: fall through to the phone's voice
     } finally {
       URL.revokeObjectURL(url);
@@ -43,7 +44,9 @@ export async function playReply(
     const u = new SpeechSynthesisUtterance(text);
     u.lang = phoneLang;
     // Pick a voice for this language if the phone has one (else the browser picks, sometimes the wrong one).
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === phoneLang);
+    const voice = speechSynthesis
+      .getVoices()
+      .find((v) => v.lang.replace("_", "-") === phoneLang);
     if (voice) u.voice = voice;
     // Android Chrome sometimes never fires "end": don't wait forever (about 90 ms a letter, plus 3 s).
     const safety = setTimeout(resolve, text.length * 90 + 3000);

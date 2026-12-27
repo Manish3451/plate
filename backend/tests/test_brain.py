@@ -339,3 +339,47 @@ def test_reset_button_clears_a_meal(tmp_path):
     c.post("/api/meal/text", json={"text": "lunch dal"}, headers=H)
     t = c.delete("/api/meals/breakfast", headers=H).json()
     assert [m["meal"] for m in t["meals"]] == ["lunch"]
+
+
+def test_camera_talk_shoots_by_voice_and_logs_nothing(tmp_path):
+    t = ScriptedTalker(
+        Decision("Got it, pongal. Say click when ready.", log=[priced("Pongal", 2)]),  # a log here is ignored
+        Decision("Taking it.", camera="shoot"),
+    )
+    c = client(tmp_path, t)
+    r = c.post("/api/talk/start", json={"mode": "camera"}, headers=H).json()
+    assert "click" in r["say"].lower() and not t.calls  # a fixed first line: no LLM wait before the camera
+    sid = r["session_id"]
+    quiet = c.post(f"/api/talk/{sid}/text", json={"text": " "}, headers=H).json()
+    assert quiet["say"] == "" and not quiet["done"] and not t.calls  # quiet while aiming: no word, no LLM call
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "it's pongal, 2 bowls"}, headers=H).json()
+    assert r["action"] is None and not r["done"]
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "click"}, headers=H).json()
+    assert r["action"] == "shoot" and r["done"]
+    assert t.calls[1]["ctx"]["said"] == "it's pongal, 2 bowls click"
+    assert c.get("/api/today", headers=H).json()["meals"] == []
+
+
+def test_camera_talk_cancel(tmp_path):
+    c = client(tmp_path, ScriptedTalker(Decision("Okay, closing.", camera="cancel")))
+    sid = c.post("/api/talk/start", json={"mode": "camera"}, headers=H).json()["session_id"]
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "band karo"}, headers=H).json()
+    assert r["action"] == "cancel" and r["done"]
+
+
+def test_photo_step_hears_what_was_said_while_aiming(tmp_path):
+    t = ScriptedTalker(Decision("Got it: 2 bowls of pongal."))
+    c = client(tmp_path, t, FakeVision())
+    c.post("/api/talk/photo?said=it%27s%20pongal", content=b"jpeg", headers=H | {"Content-Type": "image/jpeg"})
+    assert t.calls[0]["ctx"]["said"] == "it's pongal"
+    assert "it's pongal" in brain.system_prompt(t.calls[0]["ctx"])
+
+
+def test_read_decision_camera():
+    assert brain.read_decision({"say": "Taking it.", "camera": "shoot"}).camera == "shoot"
+    assert brain.read_decision({"say": "Hm.", "camera": "explode"}).camera is None
+
+
+def test_camera_say_drops_number_placeholders():
+    assert brain.camera_say("Theek hai, 2 balls add kar diye, {ADDED} calories. Aur kuch?", "Okay.") == "Aur kuch?"
+    assert brain.camera_say("{ADDED} calories.", "Okay.") == "Okay."

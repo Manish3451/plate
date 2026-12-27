@@ -41,6 +41,7 @@ from app.talk import (
     Sessions,
     TalkSession,
     answer_photo_question,
+    camera_line,
     greeting_line,
     logged_photo_line,
     opening_line,
@@ -118,7 +119,7 @@ class TalkStartIn(BaseModel):
     meal: Literal["breakfast", "brunch", "lunch", "dinner", "snack"] | None = (
         None  # from a reminder; else the clock decides
     )
-    mode: Literal["meal", "greet"] = "meal"  # greet: "I'm Plate: tell me what you ate, or say photo"
+    mode: Literal["meal", "greet", "camera"] = "meal"  # greet: "talk, or say photo"; camera: talk while aiming
 
 
 class TimeIn(BaseModel):
@@ -217,12 +218,17 @@ def _routes(app: FastAPI) -> None:
             ),
             "seen": s.photo_seen,
             "problem": s.problem,
+            "said": s.said,
         }
         d = await request.app.state.talker.reply(s.history, heard, ctx)
         if heard is not None:
             s.history.append({"role": "user", "content": heard.strip() or "(silence)"})
         s.history.append({"role": "assistant", "content": d.say})
         s.turns += 1
+        if s.mode == "camera":  # talking while aiming: no logging here, the photo step uses what they said
+            s.action = d.camera
+            s.done = bool(d.camera) or s.turns >= brain.MAX_TURNS
+            return brain.camera_say(d.say, camera_line(s.lang, ok=True))
         day = local_now(profile).date().isoformat()
         if d.meal and d.meal != s.meal:  # "this was my brunch": move what this talk already logged
             for entry in s.logged:
@@ -272,6 +278,19 @@ def _routes(app: FastAPI) -> None:
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)
         profile = profile_or_404(st, uid)
+        if s.mode == "camera":
+            if not heard.strip():  # quiet while aiming is normal: listen again without a word or an LLM call
+                s.turns += 1
+                s.done = s.turns >= brain.MAX_TURNS * 3
+                return talk_reply(s, "", None, heard="")
+            s.said = f"{s.said} {heard.strip()}".strip()[-500:]
+            say = camera_line(s.lang, ok=True)
+            if request.app.state.talker:
+                try:
+                    say = await brain_step(request, uid, s, heard)
+                except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+                    log.warning("LLM brain failed, rules answer: %r", e)
+            return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard)
         if request.app.state.talker and not s.questions:
             try:
                 say = await brain_step(request, uid, s, heard)
@@ -315,6 +334,9 @@ def _routes(app: FastAPI) -> None:
         meal, sure = guess_meal(store(request), uid, profile, body.meal)
         s = request.app.state.talks.new(uid, meal, lang, body.mode)
         s.meal_sure = sure
+        if body.mode == "camera":
+            say = camera_line(lang)
+            return talk_reply(s, say, await voice_b64(request, say, lang), session_id=s.id)
         say = greeting_line(lang) if body.mode == "greet" else opening_line(s.meal, lang)
         if request.app.state.talker:
             try:
@@ -325,7 +347,9 @@ def _routes(app: FastAPI) -> None:
         return talk_reply(s, say, await voice_b64(request, say, lang), session_id=s.id)
 
     @app.post("/api/talk/photo")
-    async def talk_photo(request: Request, meal: str | None = None, uid: str = Depends(user_id)) -> dict:
+    async def talk_photo(
+        request: Request, meal: str | None = None, said: str = "", uid: str = Depends(user_id)
+    ) -> dict:
         """A photo of the plate starts a talk: the voice says what it sees and asks only what it can't tell.
         The photo is looked at once and never stored."""
         st = store(request)
@@ -342,6 +366,7 @@ def _routes(app: FastAPI) -> None:
         guessed, sure = guess_meal(st, uid, profile, meal)
         s = request.app.state.talks.new(uid, guessed, lang)
         s.meal_sure = sure
+        s.said = said.strip()[:500]  # "it's pongal, 2 bowls", said while aiming the camera
         try:
             look = await request.app.state.vision.look(image, mime)
         except (httpx.HTTPError, ValueError, KeyError):
