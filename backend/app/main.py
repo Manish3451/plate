@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import mimetypes
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,6 +50,7 @@ from app.talk import (
 )
 from app.targets import daily_targets
 
+log = logging.getLogger("plate")
 MAX_AUDIO = 2_000_000  # ~1 minute of compressed speech; more is not a meal description
 
 
@@ -229,6 +231,11 @@ def _routes(app: FastAPI) -> None:
             s.meal = d.meal
         if d.meal:
             s.meal_sure = True
+        had = {(i["name"].lower(), m["meal"]): i["qty"] for m in s.logged for i in m["items"]}
+        for i in d.log:  # the same food again with a new amount ("it was two bowls") = a correction
+            key = (i["name"].lower(), i.get("meal") or s.meal)
+            if key in had and had[key] != i["qty"] and key not in d.unlog:
+                d.unlog.append(key)
         if d.unlog or d.clear_meals:  # a correction or "reset my breakfast": edit today's log
             talk_ids = {e["id"] for e in s.logged}
             for row in st.day_meals(uid, day):
@@ -256,7 +263,9 @@ def _routes(app: FastAPI) -> None:
             s.logged.append(parsed)
             s.logged_kcal += parsed["kcal"]
         s.action = "photo" if d.open_camera else None
-        s.done = d.done or bool(s.action) or s.turns >= brain.MAX_TURNS
+        said = [m["content"] for m in s.history if m["role"] == "user"]
+        silent = len(said) >= 3 and all(x == "(silence)" for x in said[-3:])  # 3 silences in a row: stop
+        s.done = d.done or bool(s.action) or s.turns >= brain.MAX_TURNS or silent
         added = sum(i["kcal"] for i in fresh)
         return brain.fill_numbers(d.say, added, s.logged_kcal, today(st, uid, profile)["left_kcal"])
 
@@ -268,7 +277,8 @@ def _routes(app: FastAPI) -> None:
                 say = await brain_step(request, uid, s, heard)
                 t = today(st, uid, profile)
                 return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard, today=t)
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+                log.warning("LLM brain failed, rules answer: %r", e)
                 pass  # the LLM failed: the fixed rules below answer this turn
         if s.questions:  # answering "is this sambar or dal?" about a photo
             say = answer_photo_question(s, heard)
@@ -289,6 +299,7 @@ def _routes(app: FastAPI) -> None:
                 st.add_meal(uid, local_now(profile).date().isoformat(), parsed, heard)
         t = today(st, uid, profile)
         say = reply_to(s, heard, parsed, t["left_kcal"])
+        s.history += [{"role": "user", "content": heard.strip() or "(silence)"}, {"role": "assistant", "content": say}]
         return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard, today=t)
 
     def talk_or_404(request: Request, sid: str, uid: str) -> TalkSession:
@@ -308,7 +319,8 @@ def _routes(app: FastAPI) -> None:
         if request.app.state.talker:
             try:
                 say = await brain_step(request, uid, s, None)
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+                log.warning("LLM brain failed, rules answer: %r", e)
                 pass  # keep the fixed opening line
         return talk_reply(s, say, await voice_b64(request, say, lang), session_id=s.id)
 
@@ -351,7 +363,8 @@ def _routes(app: FastAPI) -> None:
                 return talk_reply(
                     s, say, await voice_b64(request, say, lang), session_id=s.id, seen=seen, brain=look.brain, today=t
                 )
-            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+                log.warning("LLM brain failed, rules answer: %r", e)
                 s.mode, s.history, s.turns = "meal", [], 0  # fall back to the fixed photo questions below
         say = photo_opening(s, look)
         t = None

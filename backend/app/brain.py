@@ -33,7 +33,8 @@ MEALS = ("breakfast", "brunch", "lunch", "dinner", "snack")
 LANGUAGE_RULES = {
     "hinglish": "Speak Roman-script Hinglish, the way Indians text: Hindi in English letters mixed with English "
     "('Theek hai, 2 roti aur dal. Aur kuch?'). Never use Devanagari: a voice reads your words aloud.",
-    "en": "Speak simple, warm Indian English.",
+    "en": "Speak only simple, warm Indian English, every line including the first. No Hindi words at all "
+    "(no 'Namaste', 'achha', 'theek hai', 'mein'), even if earlier lines had them.",
     "te": "Speak Telugu in Telugu script (a Telugu voice reads it aloud), food names too (చపాతీ, పప్పు, అన్నం); "
     "keep only names with no Telugu word in English.",
 }
@@ -63,9 +64,13 @@ How to log food:
 - After logging, say what you added and {{ADDED}} for its calories, then ask if there's anything else.
 - When they say they are done ("bas", "that's it", "nothing", "no"), set done=true and close with this meal's
   calories and how many calories are left today. If a question of yours is still open, assume one serving, log it,
-  and end anyway.
+  and end anyway. Example: you asked "How much dal and rice?" and they say "that's all" → log one bowl of each,
+  done=true, and close. Never answer "that's all" with "anything else?".
 - Never do calorie sums yourself. Write {{ADDED}} for the calories of what you log this turn, {{MEAL}} for this
   meal's total, {{LEFT}} for calories left today: the app fills in the exact numbers. Example: {example}
+- Write {{ADDED}} only in a turn where you log something. Never say you added, changed or removed a food
+  unless it is in "log" or "unlog" in this same reply. A correction like "it was two bowls of rice" =
+  "unlog": [{{"name": "Rice"}}] and "log": [{{"name": "Rice", "qty": 2, ...}}].
 - Food names: the plain food ("Dal", "Rice"), never with the unit in the name ("Dal bowl").
 
 Which meal: the meals are breakfast, brunch, lunch, dinner, snack. {meal_note}
@@ -207,7 +212,12 @@ class LLMTalker:
         )
 
     async def reply(self, history: list[dict[str, str]], heard: str | None, ctx: dict[str, Any]) -> Decision:
-        messages = [{"role": "system", "content": system_prompt(ctx)}, *history[-16:]]
+        past = [  # past replies as JSON: a model shown plain-text replies starts replying in plain text (Haiku did)
+            {"role": "assistant", "content": json.dumps({"say": m["content"]}, ensure_ascii=False)}
+            if m["role"] == "assistant" else m
+            for m in history[-16:]
+        ]  # fmt: skip
+        messages = [{"role": "system", "content": system_prompt(ctx)}, *past]
         if heard is not None:
             messages.append({"role": "user", "content": heard.strip() or "(silence)"})
         else:

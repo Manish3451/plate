@@ -166,6 +166,28 @@ def test_a_correction_replaces_what_was_logged(tmp_path):
     assert r["today"]["eaten"]["kcal"] == 210 + 400
 
 
+def test_same_food_with_a_new_amount_is_a_correction(tmp_path):
+    t = ScriptedTalker(  # the LLM forgot "unlog": the server still replaces 1 rice with 2
+        Decision("Lunch?"),
+        Decision("Added rice and rajma.", log=[priced("Rice", 1), priced("Rajma", 1)]),
+        Decision("Fixed: two bowls of rice.", log=[priced("Rice", 2)]),
+    )
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    c.post(f"/api/talk/{sid}/text", json={"text": "rice and rajma"}, headers=H)
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "it was two bowls of rice"}, headers=H).json()
+    items = sorted((i["name"], i["qty"]) for m in r["today"]["meals"] for i in m["items"])
+    assert items == [("Rajma", 1), ("Rice", 2)]
+
+
+def test_three_silences_end_the_talk(tmp_path):
+    t = ScriptedTalker(*[Decision("Sorry, I didn't hear you.") for _ in range(5)])
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    done = [c.post(f"/api/talk/{sid}/text", json={"text": " "}, headers=H).json()["done"] for _ in range(3)]
+    assert done == [False, False, True]
+
+
 def test_units_are_stripped_from_names():
     assert brain.plain_name("Dal bowl") == "Dal" and brain.plain_name("Rajma (bowl)") == "Rajma"
     assert brain.plain_name("Plate") == "Plate"

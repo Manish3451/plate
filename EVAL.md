@@ -77,5 +77,17 @@ eval/run_talk_eval.py`. A talk passes only if the right foods are logged, it end
 | 2 | 10/11 | 1.0 s | still wrong sums (said 1,150 left, right is 1,650) → the server fills `{MEAL}`/`{LEFT}`; "Rajma bowl" missed the food table (400 kcal instead of 210) → strip units; dal logged twice → server refuses repeats |
 | 3 | **12/12** | 1.0 s | English talks closed in Hinglish (copied the prompt's example) → per-language example; one per-turn total said 360 for 420 → server fills `{ADDED}` too |
 
+### Same 12 talks on `anthropic/claude-haiku-5.5` (the model the app uses now)
+
+| Run | Passed | Median turn | What it found → fix |
+|---|---|---|---|
+| 1 | 10/12 | 1.2 s | English talks answered in Hinglish → stricter English rule; a correction said "changed" but saved nothing (it re-sent "Rice 2" and the no-repeats check dropped it) → same food + new amount = a correction, done by the server; silence never ended |
+| 2 | 11/12 | 1.1 s | after "that's all" it asked "anything else?" → worked example in the prompt |
+| 3 | 10/12 | 1.2 s | some turns fell back to the rules: Haiku replied in **plain text, not JSON** 3 times out of 4 once the history had plain-text replies → past replies are sent back as JSON |
+| 4 | **11/12** | 1.0 s | 0 plain-text replies after the fix. Still fails: the correction talk (it asked "how much rice and rajma?", then lost rajma) |
+
+Haiku vs gpt-6-luna on this test: 11/12 vs 12/12, both about 1 s a turn. The weak spot is corrections in a talk
+where it asked an amount first; the edit screen (tap a meal on Today) is the backup. Runs vary by ±1 talk.
+
 Lesson: never let the LLM do arithmetic you show the user. It decides *what* happened; the server computes numbers.
 Cost: about a cent per run of 12 talks. Not measured yet: real speech (hearing errors), and real users.
