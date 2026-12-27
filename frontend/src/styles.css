@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* The whole look in 8 tokens (from the mockups). Use them as bg-ground, text-muted, border-line… */
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-ground: #f7f6f2; /* page background */
+  --color-card: #ffffff;
+  --color-ink: #1a1a17; /* main text */
+  --color-muted: #6b6a64; /* secondary text, 5:1 on ground */
+  --color-line: #e7e5dd; /* borders */
+  --color-accent: #2f5d50; /* the one accent: buttons, ring */
+  --color-accent-dark: #1f4238;
+  --color-tint: #e8eeea; /* soft green panels */
+}
+
+html,
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The ring fills smoothly when a meal is logged, unless the person asked for less motion. */
+.ring-progress {
+  transition: stroke-dasharray 600ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-progress {
+    transition: none;
+  }
+}

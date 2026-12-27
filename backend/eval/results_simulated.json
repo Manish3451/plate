@@ -1,0 +1,124 @@
+{
+  "brain": "simulated",
+  "score": "9/10",
+  "rows": [
+    {
+      "text": "Breakfast: two eggs and a toast",
+      "expected": 235,
+      "got": 236,
+      "error_pct": 0,
+      "pass": true,
+      "items": [
+        "Egg",
+        "Toast"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "Lunch me 2 roti, dal aur thodi salad",
+      "expected": 430,
+      "got": 460,
+      "error_pct": 7,
+      "pass": true,
+      "items": [
+        "Roti",
+        "Dal",
+        "Salad"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "nashta mein poha aur ek chai",
+      "expected": 350,
+      "got": 330,
+      "error_pct": -6,
+      "pass": true,
+      "items": [
+        "Poha",
+        "Chai"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "3 idli with a bowl of sambar",
+      "expected": 300,
+      "got": 304,
+      "error_pct": 1,
+      "pass": true,
+      "items": [
+        "Idli",
+        "Sambar"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "dinner: 1 bowl rice, rajma and curd",
+      "expected": 505,
+      "got": 500,
+      "error_pct": -1,
+      "pass": true,
+      "items": [
+        "Rice",
+        "Rajma",
+        "Curd"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "do aloo paratha with dahi",
+      "expected": 670,
+      "got": 690,
+      "error_pct": 3,
+      "pass": true,
+      "items": [
+        "Aloo paratha",
+        "Curd"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "a protein shake with a banana",
+      "expected": 225,
+      "got": 225,
+      "error_pct": 0,
+      "pass": true,
+      "items": [
+        "Protein shake",
+        "Banana"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "2 slices of pizza and a coke",
+      "expected": 710,
+      "got": 570,
+      "error_pct": -20,
+      "pass": true,
+      "items": [
+        "Pizza"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "chicken biryani ek plate",
+      "expected": 550,
+      "got": 665,
+      "error_pct": 21,
+      "pass": true,
+      "items": [
+        "Chicken breast",
+        "Biryani"
+      ],
+      "ms": 0
+    },
+    {
+      "text": "dinner mein pav bhaji khayi",
+      "expected": 420,
+      "got": 0,
+      "error_pct": -100,
+      "pass": false,
+      "items": [],
+      "ms": 0
+    }
+  ]
+}

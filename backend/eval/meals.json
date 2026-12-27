@@ -1,0 +1,15 @@
+{
+  "note": "expected_kcal = typical home portions from common nutrition tables, rounded. Estimates, not lab measurements. Pass = within 25%.",
+  "cases": [
+    {"text": "Breakfast: two eggs and a toast", "meal": "breakfast", "expected_kcal": 235},
+    {"text": "Lunch me 2 roti, dal aur thodi salad", "meal": "lunch", "expected_kcal": 430},
+    {"text": "nashta mein poha aur ek chai", "meal": "breakfast", "expected_kcal": 350},
+    {"text": "3 idli with a bowl of sambar", "meal": null, "expected_kcal": 300},
+    {"text": "dinner: 1 bowl rice, rajma and curd", "meal": "dinner", "expected_kcal": 505},
+    {"text": "do aloo paratha with dahi", "meal": null, "expected_kcal": 670},
+    {"text": "a protein shake with a banana", "meal": null, "expected_kcal": 225},
+    {"text": "2 slices of pizza and a coke", "meal": null, "expected_kcal": 710},
+    {"text": "chicken biryani ek plate", "meal": null, "expected_kcal": 550},
+    {"text": "dinner mein pav bhaji khayi", "meal": "dinner", "expected_kcal": 420}
+  ]
+}
