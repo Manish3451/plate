@@ -1,9 +1,14 @@
 // Settings that live on this phone only (not on the server).
 
 export const LANGUAGES = [
-  { code: "hinglish", label: "Hinglish" },
-  { code: "en", label: "English" },
-  { code: "te", label: "తెలుగు" },
+  // sample: how Plate sounds in it, shown on the first screen so people pick by what they read
+  {
+    code: "hinglish",
+    label: "Hinglish",
+    sample: "Hindi + English: “Aaj lunch mein kya khaya?”",
+  },
+  { code: "en", label: "English", sample: "“What did you have for lunch?”" },
+  { code: "te", label: "తెలుగు", sample: "Telugu: “మధ్యాహ్నం ఏం తిన్నారు?”" },
   // Tamil, Kannada: next (backend/app/languages.py)
 ];
 

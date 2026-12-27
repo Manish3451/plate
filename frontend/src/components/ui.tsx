@@ -32,10 +32,10 @@ export function SecondaryButton(props: { children: ReactNode; onClick?: () => vo
   );
 }
 
-export function Steps({ at }: { at: 1 | 2 }) {
+export function Steps({ at }: { at: 1 | 2 | 3 }) {
   return (
-    <div className="flex gap-1.5" aria-label={`Step ${at} of 2`}>
-      {[1, 2].map((n) => (
+    <div className="flex gap-1.5" aria-label={`Step ${at} of 3`}>
+      {[1, 2, 3].map((n) => (
         <div key={n} className={`h-[3px] flex-1 rounded ${n <= at ? "bg-accent" : "bg-[#e2e0d8]"}`} />
       ))}
     </div>

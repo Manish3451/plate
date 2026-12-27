@@ -68,9 +68,9 @@ export function TimesScreen(props: {
 
   return (
     <Screen>
-      {props.mode === "setup" && <Steps at={2} />}
+      {props.mode === "setup" && <Steps at={3} />}
       <div className="flex flex-col gap-2">
-        {props.mode === "setup" && <p className="m-0 text-[13px] text-muted">Step 2 of 2</p>}
+        {props.mode === "setup" && <p className="m-0 text-[13px] text-muted">Step 3 of 3</p>}
         <h1 className="m-0 text-[28px] font-semibold tracking-tight">
           {props.mode === "setup" ? "When do you eat?" : "Settings"}
         </h1>
