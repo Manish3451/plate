@@ -7,8 +7,12 @@ reminds you at your own meal times, and installs on Android from a link (no Play
 
 ## What works (tested 2026-12-27)
 - Goal (lose / gain / keep) and weight → daily calorie and protein target.
-- **Conversation mode:** tap once, or let Plate start by itself at meal time. It asks what you ate, logs it,
-  says "Aur kuch?", and ends on "bas" / "that's it". Voice = Earshot's speech GPU (hearing + Maya's Nivedita voice).
+- **Conversation mode:** tap once, or let Plate start by itself at meal time. An LLM (`openai/gpt-6-luna`) runs
+  every turn: it understands what you said, asks follow-ups, takes corrections, and decides when to end
+  (app/brain.py). The server checks its numbers: foods priced from our table, calorie totals filled in by the server.
+  Fixed rules remain only as a fallback. Talk eval: 12/12, ~1 s per turn (EVAL.md). Voice = Earshot's speech GPU.
+- **Which meal:** the clock and today's log guess the meal; at in-between times (or a repeat meal) Plate asks
+  "Is this your brunch or lunch?". Brunch is a meal (counts as breakfast + lunch for reminders).
 - **Languages:** Hinglish and English (Earshot's voice), and Telugu (తెలుగు), heard and spoken by the phone's own
   Google speech, because Earshot's models don't know Telugu yet (tested: `language=Telugu` → error 500). Telugu lines
   are drafted, not yet checked by a native speaker. Tamil, Kannada: next (one entry each in `backend/app/languages.py`).
@@ -44,7 +48,7 @@ modal_app.py            web app (sleeps when idle) + reminder job every 5 minute
 cd frontend && npm install && npm run build
 cd ../backend && cp ../.env.example .env   # fill in; make VAPID keys: PYTHONPATH=. uv run python scripts/make_vapid_keys.py
 uv run uvicorn app.main:app --port 8010    # open http://localhost:8010
-uv run pytest                              # 82 tests
+uv run pytest                              # 110 tests
 ```
 
 ## Deploy
