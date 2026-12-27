@@ -9,8 +9,9 @@ import { Card, ErrorLine, Screen } from "../components/ui";
 
 type Phase = "idle" | "listening" | "working";
 
-const ROWS: { id: MealName | "snack"; name: string }[] = [
+const ROWS: { id: MealName | "snack" | "brunch"; name: string }[] = [
   { id: "breakfast", name: "Breakfast" },
+  { id: "brunch", name: "Brunch" },
   { id: "lunch", name: "Lunch" },
   { id: "snack", name: "Snacks" },
   { id: "dinner", name: "Dinner" },
@@ -168,10 +169,11 @@ export function TodayScreen(props: {
       <Card>
         {ROWS.map((row) => {
           const meals = today.meals.filter((m) => m.meal === row.id);
-          if (row.id === "snack" && meals.length === 0) return null; // snacks only show once you have some
+          // snacks and brunch only show once you have some (brunch is for people who skip breakfast)
+          if ((row.id === "snack" || row.id === "brunch") && meals.length === 0) return null;
           const kcal = meals.reduce((s, m) => s + m.kcal, 0);
           const what = meals.flatMap((m) => m.items.map((i) => i.name + qtyShort(i.qty)));
-          const reminder = row.id !== "snack" ? today.times[row.id] : null;
+          const reminder = row.id !== "snack" && row.id !== "brunch" ? today.times[row.id] : null;
           return (
             <div key={row.id} className="flex items-center gap-3 border-b border-[#f0eee7] px-4 py-3.5 last:border-b-0">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">

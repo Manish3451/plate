@@ -28,7 +28,7 @@ from app.foods import FOODS
 from app.photo import priced
 
 MAX_TURNS = 10
-MEALS = ("breakfast", "lunch", "dinner", "snack")
+MEALS = ("breakfast", "brunch", "lunch", "dinner", "snack")
 
 LANGUAGE_RULES = {
     "hinglish": "Speak Roman-script Hinglish, the way Indians text: Hindi in English letters mixed with English "
@@ -64,12 +64,15 @@ How to log food:
   the app fills in the exact numbers ("Lunch mein {{MEAL}} calories. Aaj {{LEFT}} calories baaki hain.").
 - Food names: the plain food ("Dal", "Rice"), never with the unit in the name ("Dal bowl").
 
+Which meal: the meals are breakfast, brunch, lunch, dinner, snack. {meal_note}
+If the person names the meal ("this was my brunch", "my first meal after fasting" = ask which), set "meal".
+
 Situation: {situation}
 
 Reply with ONLY this JSON:
 {{"say": "...", "log": [{{"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6}}],
   "unlog": [], "done": false, "open_camera": false, "meal": null}}
-"meal": set only if the person names a different meal ("this was my dinner"), else null."""
+"meal": the meal they confirmed or named, else null."""
 
 SITUATIONS = {
     "meal": "You are asking about their {meal}. Turn {turn} of the talk.",
@@ -111,6 +114,7 @@ def system_prompt(ctx: dict[str, Any]) -> str:
         logged=ctx.get("logged") or "nothing yet",
         left=f"{ctx['left']:,}",
         situation=situation,
+        meal_note=meal_note(ctx),
     )
 
 
@@ -129,6 +133,19 @@ def plain_name(name: str) -> str:
 def fill_numbers(say: str, meal_kcal: int, left_kcal: int) -> str:
     """The LLM writes {MEAL} and {LEFT}; the server knows the exact numbers (LLMs get sums wrong)."""
     return say.replace("{MEAL}", f"{meal_kcal:,}").replace("{LEFT}", f"{left_kcal:,}")
+
+
+def meal_note(ctx: dict[str, Any]) -> str:
+    logged = ", ".join(ctx.get("logged_today") or []) or "nothing yet"
+    head = f"It is {ctx.get('time', '?')} for them. Meals already logged today: {logged}."
+    if ctx.get("meal_sure", True):
+        return f"{head} This is their {ctx['meal']}."
+    return (
+        f"{head} The clock suggests {ctx['meal']}, but that is NOT sure (an in-between time, or that meal is "
+        "already logged). In your first reply, ask in a few words which meal this is, offering the two likely "
+        "ones (e.g. 'Is this your brunch or lunch?'), together with your first question. Set \"meal\" from "
+        "their answer. You may log foods before they answer; the app moves them if the meal changes."
+    )
 
 
 def read_decision(data: dict[str, Any]) -> Decision:

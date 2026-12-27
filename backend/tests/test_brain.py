@@ -30,7 +30,7 @@ def test_read_decision_keeps_unknown_foods_and_drops_nonsense():
                 {"name": "", "qty": 1, "kcal": 100},
                 {"name": "Cake", "qty": 0, "kcal": 300},
             ],
-            "meal": "brunch",
+            "meal": "elevenses",
         }
     )
     assert [i["name"] for i in d.log] == ["Pongal"] and d.meal is None
@@ -193,3 +193,57 @@ def test_the_same_food_is_not_logged_twice(tmp_path):
     c.post(f"/api/talk/{sid}/text", json={"text": "dal"}, headers=H)
     r = c.post(f"/api/talk/{sid}/text", json={"text": "dal and rice"}, headers=H).json()
     assert r["today"]["eaten"]["kcal"] == 180
+
+
+# ---- which meal is it? ----
+
+
+@pytest.mark.parametrize(
+    ("hhmm", "logged", "meal", "sure"),
+    [
+        ("08:30", set(), "breakfast", True),
+        ("11:15", set(), "brunch", False),  # in between: ask "brunch or lunch?"
+        ("11:15", {"breakfast"}, "lunch", False),
+        ("13:00", set(), "lunch", True),
+        ("13:00", {"lunch"}, "lunch", False),  # a second lunch? ask
+        ("13:00", {"brunch"}, "lunch", False),  # brunch already covered lunch
+        ("17:00", set(), "snack", False),
+        ("20:00", set(), "dinner", True),
+        ("01:00", set(), "breakfast", False),  # 1 am "breakfast": ask
+        ("23:30", set(), "snack", False),
+    ],
+)
+def test_expected_meal(hhmm, logged, meal, sure):
+    from datetime import datetime
+
+    from app.parser import expected_meal
+
+    h, m = map(int, hhmm.split(":"))
+    assert expected_meal(datetime(2026, 12, 27, h, m), logged) == (meal, sure)
+
+
+def test_unsure_meal_tells_the_llm_to_ask():
+    p = system_prompt({"mode": "meal", "meal": "brunch", "lang": "en", "left": 1, "meal_sure": False, "time": "11:15"})
+    assert "NOT sure" in p and "brunch or lunch" in p and "11:15" in p
+
+
+def test_naming_the_meal_moves_what_was_logged(tmp_path):
+    t = ScriptedTalker(
+        Decision("Is this your brunch or lunch?"),
+        Decision("Added poha. Brunch or lunch?", log=[priced("Poha", 1)]),
+        Decision("Got it, brunch.", meal="brunch", done=True),
+    )
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    c.post(f"/api/talk/{sid}/text", json={"text": "poha"}, headers=H)
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "brunch"}, headers=H).json()
+    assert [m["meal"] for m in r["today"]["meals"]] == ["brunch"]
+
+
+def test_brunch_skips_breakfast_and_lunch_reminders(tmp_path):
+    from app.store import Store
+
+    st = Store(str(tmp_path / "s.db"))
+    st.save_profile("u1", "keep", 72, None, 2150, 90, "Asia/Kolkata")
+    st.add_meal("u1", "2026-12-27", {"meal": "brunch", "items": [], "kcal": 0, "protein_g": 0, "brain": "llm"}, "x")
+    assert {m for _, _, m in st.logged_on({"2026-12-27"})} == {"brunch", "breakfast", "lunch"}

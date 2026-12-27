@@ -28,8 +28,8 @@ class Language:
 
 HINGLISH = {
     "open": "Namaste! {meal} mein kya khaya?",
-    "meal_names": {"breakfast": "Nashte", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"},
-    "meal_titles": {"breakfast": "Nashte", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"},
+    "meal_names": {"breakfast": "Nashte", "brunch": "Brunch", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"},
+    "meal_titles": {"breakfast": "Nashte", "brunch": "Brunch", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"},
     "added": "Theek hai: {items}. {kcal} calories. Aur kuch?",
     "added_done": "Theek hai, {items} add kar diya. ",
     "closing": "Done! {meal} mein {kcal} calories. {left} Bye!",
@@ -53,8 +53,20 @@ HINGLISH = {
 
 ENGLISH = {
     "open": "Hi! What did you have for {meal}?",
-    "meal_names": {"breakfast": "breakfast", "lunch": "lunch", "dinner": "dinner", "snack": "your snack"},
-    "meal_titles": {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"},
+    "meal_names": {
+        "breakfast": "breakfast",
+        "brunch": "brunch",
+        "lunch": "lunch",
+        "dinner": "dinner",
+        "snack": "your snack",
+    },
+    "meal_titles": {
+        "breakfast": "Breakfast",
+        "brunch": "Brunch",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "snack": "Snack",
+    },
     "added": "Got it: {items}. {kcal} calories. Anything else?",
     "added_done": "Got it, I added {items}. ",
     "closing": "Done! {meal}: {kcal} calories. {left} Bye!",

@@ -54,6 +54,7 @@ class TalkSession:
     logged_kcal: int = 0
     logged: list[dict[str, Any]] = field(default_factory=list)  # each turn's parsed result that was saved
     done: bool = False
+    meal_sure: bool = True  # False: the clock's guess; the LLM asks which meal it was
     mode: str = "meal"  # meal (asks about one meal) | greet (opens the app: talk, or say "photo")
     action: str | None = None  # "photo": the app should open the camera now
     pending: list[dict[str, Any]] = field(default_factory=list)  # foods seen in a photo, not logged yet

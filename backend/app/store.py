@@ -99,6 +99,11 @@ class Store:
         self.db.execute("UPDATE profiles SET lang = ? WHERE id = ?", (lang, uid))
         self._commit()
 
+    def set_meal_name(self, uid: str, meal_id: int, meal: str) -> None:
+        """Move a logged entry to another meal ("that was my brunch, not lunch")."""
+        self.db.execute("UPDATE meals SET meal = ? WHERE id = ? AND user_id = ?", (meal, meal_id, uid))
+        self._commit()
+
     def set_push(self, uid: str, subscription: dict) -> None:
         self.db.execute("UPDATE profiles SET push = ? WHERE id = ?", (json.dumps(subscription), uid))
         self._commit()
@@ -142,4 +147,7 @@ class Store:
             return set()
         marks = ",".join("?" * len(days))
         rows = self.db.execute(f"SELECT DISTINCT user_id, day, meal FROM meals WHERE day IN ({marks})", tuple(days))
-        return {(r["user_id"], r["day"], r["meal"]) for r in rows}
+        out = {(r["user_id"], r["day"], r["meal"]) for r in rows}
+        # brunch counts as breakfast AND lunch: no "lunch time!" reminder right after someone's brunch
+        out |= {(u, d, m) for u, d, meal in list(out) if meal == "brunch" for m in ("breakfast", "lunch")}
+        return out

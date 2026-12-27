@@ -22,6 +22,13 @@ from app.config import Settings
 from app.main import create_app
 
 CASES = [
+    {
+        "lang": "en",
+        "say": ["I had brunch, poha and chai", "that's it"],
+        "expect": ["Poha", "Chai"],
+        "meal": "brunch",
+        "note": "brunch",
+    },  # fmt: skip
     {"lang": "hinglish", "say": ["do roti aur dal", "bas"], "expect": ["Roti", "Dal"]},
     {"lang": "hinglish", "say": ["ek plate poha aur chai", "nahi bas"], "expect": ["Poha", "Chai"]},
     {"lang": "en", "say": ["two eggs and a toast", "that's it"], "expect": ["Egg", "Toast"]},

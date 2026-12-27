@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from app import brain, languages, photo
 from app.config import Settings, get_settings
 from app.jobs import run_reminders
-from app.parser import Parser, make_parser, meal_by_clock, named_meal, total
+from app.parser import Parser, expected_meal, make_parser, named_meal, total
 from app.push import PushOff, make_sender
 from app.reminders import TITLES, Reminder, parse_hhmm
 from app.reply import reply_line
@@ -104,7 +104,9 @@ class SpeakIn(BaseModel):
 
 
 class TalkStartIn(BaseModel):
-    meal: Literal["breakfast", "lunch", "dinner", "snack"] | None = None  # from a reminder; else the clock decides
+    meal: Literal["breakfast", "brunch", "lunch", "dinner", "snack"] | None = (
+        None  # from a reminder; else the clock decides
+    )
     mode: Literal["meal", "greet"] = "meal"  # greet: "I'm Plate: tell me what you ate, or say photo"
 
 
@@ -176,6 +178,13 @@ def _routes(app: FastAPI) -> None:
     def talk_reply(s: TalkSession, say: str, audio: str | None, **extra) -> dict:
         return {"say": say, "audio": audio, "done": s.done, "action": s.action} | extra
 
+    def guess_meal(st: Store, uid: str, profile: dict, given: str | None) -> tuple[str, bool]:
+        """A meal from a reminder is sure; otherwise the clock + today's log guess, maybe unsure (parser.py)."""
+        if given:
+            return given, True
+        day = local_now(profile).date().isoformat()
+        return expected_meal(local_now(profile), {m["meal"] for m in st.day_meals(uid, day)})
+
     async def brain_step(request: Request, uid: str, s: TalkSession, heard: str | None) -> str:
         """One LLM turn (app/brain.py): it decides what to say and what to log; we check and save."""
         st = store(request)
@@ -188,6 +197,9 @@ def _routes(app: FastAPI) -> None:
             "left": today(st, uid, profile)["left_kcal"],
             "turn": s.turns + 1,
             "logged": logged,
+            "time": local_now(profile).strftime("%H:%M"),
+            "meal_sure": s.meal_sure,
+            "logged_today": sorted({m["meal"] for m in st.day_meals(uid, local_now(profile).date().isoformat())}),
             "seen": s.photo_seen,
             "problem": s.problem,
         }
@@ -196,8 +208,14 @@ def _routes(app: FastAPI) -> None:
             s.history.append({"role": "user", "content": heard.strip() or "(silence)"})
         s.history.append({"role": "assistant", "content": d.say})
         s.turns += 1
-        s.meal = d.meal or s.meal
         day = local_now(profile).date().isoformat()
+        if d.meal and d.meal != s.meal:  # "this was my brunch": move what this talk already logged
+            for entry in s.logged:
+                st.set_meal_name(uid, entry["id"], d.meal)
+                entry["meal"] = d.meal
+            s.meal = d.meal
+        if d.meal:
+            s.meal_sure = True
         if d.unlog:  # a correction: take those foods out of what this talk saved
             gone = {brain.priced(n, 1)["name"].lower() for n in d.unlog}
             for entry in list(s.logged):
@@ -264,7 +282,9 @@ def _routes(app: FastAPI) -> None:
     async def talk_start(body: TalkStartIn, request: Request, uid: str = Depends(user_id)) -> dict:
         profile = profile_or_404(store(request), uid)
         lang = profile.get("lang") or languages.DEFAULT
-        s = request.app.state.talks.new(uid, body.meal or meal_by_clock(local_now(profile)), lang, body.mode)
+        meal, sure = guess_meal(store(request), uid, profile, body.meal)
+        s = request.app.state.talks.new(uid, meal, lang, body.mode)
+        s.meal_sure = sure
         say = greeting_line(lang) if body.mode == "greet" else opening_line(s.meal, lang)
         if request.app.state.talker:
             try:
@@ -285,10 +305,12 @@ def _routes(app: FastAPI) -> None:
             raise HTTPException(415, "send a JPEG, PNG or WebP photo")
         if not image or len(image) > photo.MAX_IMAGE:
             raise HTTPException(413, "photo too big: at most 5 MB")
-        if meal not in (None, "breakfast", "lunch", "dinner", "snack"):
+        if meal not in (None, "breakfast", "brunch", "lunch", "dinner", "snack"):
             raise HTTPException(422, "unknown meal")
         lang = profile.get("lang") or languages.DEFAULT
-        s = request.app.state.talks.new(uid, meal or meal_by_clock(local_now(profile)), lang)
+        guessed, sure = guess_meal(st, uid, profile, meal)
+        s = request.app.state.talks.new(uid, guessed, lang)
+        s.meal_sure = sure
         try:
             look = await request.app.state.vision.look(image, mime)
         except (httpx.HTTPError, ValueError, KeyError):

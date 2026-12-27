@@ -22,7 +22,7 @@ import httpx
 from app.config import Settings
 from app.foods import FOODS, Food
 
-MEALS = ("breakfast", "lunch", "dinner", "snack")
+MEALS = ("breakfast", "brunch", "lunch", "dinner", "snack")
 
 # Words that name a meal, in English and Hindi/Hinglish.
 MEAL_WORDS = {
@@ -30,6 +30,9 @@ MEAL_WORDS = {
     "nashta": "breakfast",
     "naashta": "breakfast",
     "lunch": "lunch",
+    "brunch": "brunch",
+    "ब्रंच": "brunch",
+    "బ్రంచ్": "brunch",
     "dinner": "dinner",
     "raat": "dinner",
     "snack": "snack",
@@ -105,6 +108,34 @@ def named_meal(text: str) -> str | None:
 def meal_by_clock(local_now: datetime) -> str:
     h = local_now.hour
     return "breakfast" if h < 11 else "lunch" if h < 16 else "snack" if h < 18 else "dinner"
+
+
+def expected_meal(local_now: datetime, logged_today: set[str]) -> tuple[str, bool]:
+    """The meal this probably is, from the clock and what's already logged today, and whether we're sure.
+
+        before 10:30  breakfast        10:30–12:00  brunch or lunch?  (not sure: the voice asks)
+        12:00–15:30   lunch            15:30–18:30  a snack?          (not sure)
+        18:30–22:30   dinner           late night   a snack?          (not sure)
+    Also not sure when that meal is already logged today (a second lunch? more likely a snack), which covers
+    people who eat at odd times, like intermittent fasting.
+    """
+    m = local_now.hour * 60 + local_now.minute
+    if m < 10 * 60 + 30:
+        guess, sure = "breakfast", m >= 4 * 60  # 1 am "breakfast" is really a late snack: ask
+    elif m < 12 * 60:
+        guess, sure = ("lunch" if {"breakfast", "brunch"} & logged_today else "brunch"), False
+    elif m < 15 * 60 + 30:
+        guess, sure = "lunch", True
+    elif m < 18 * 60 + 30:
+        guess, sure = "snack", False
+    elif m < 22 * 60 + 30:
+        guess, sure = "dinner", True
+    else:
+        guess, sure = "snack", False
+    covered = logged_today | ({"breakfast", "lunch"} if "brunch" in logged_today else set())
+    if guess in covered and guess != "snack":
+        sure = False
+    return guess, sure
 
 
 def meal_from_text_or_time(text: str, local_now: datetime) -> str:
