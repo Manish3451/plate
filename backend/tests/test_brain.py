@@ -1,0 +1,151 @@
+"""The LLM brain: the server trusts its decisions but checks its numbers. A fake LLM plays the model here."""
+
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import brain
+from app.brain import Decision, read_decision, system_prompt
+from app.config import Settings
+from app.main import create_app
+from app.photo import Look, Seen, priced
+
+H = {"X-User-Id": "u-brain-test-1"}
+
+
+def test_read_decision_prices_known_foods_from_our_table():
+    d = read_decision({"say": "Got it.", "log": [{"name": "Roti", "qty": 2, "kcal": 999, "protein_g": 1}]})
+    assert d.log[0]["kcal"] == 240  # our table, not the model's 999
+
+
+def test_read_decision_keeps_unknown_foods_and_drops_nonsense():
+    d = read_decision(
+        {
+            "say": "Okay.",
+            "log": [
+                {"name": "Pongal", "qty": 1, "kcal": 300, "protein_g": 8},
+                {"name": "Air", "qty": 1, "kcal": -5},
+                {"name": "", "qty": 1, "kcal": 100},
+                {"name": "Cake", "qty": 0, "kcal": 300},
+            ],
+            "meal": "brunch",
+        }
+    )
+    assert [i["name"] for i in d.log] == ["Pongal"] and d.meal is None
+
+
+def test_empty_reply_is_an_error():
+    with pytest.raises(ValueError):
+        read_decision({"say": "  "})
+
+
+def test_prompt_carries_language_and_situation():
+    p = system_prompt({"mode": "photo", "meal": "lunch", "lang": "te", "left": 1500, "seen": '[{"name": "Dal"}]'})
+    assert "Telugu script" in p and '"name": "Dal"' in p and "1,500" in p
+
+
+class ScriptedTalker:
+    """Plays back decisions in order and records what it was asked."""
+
+    def __init__(self, *decisions):
+        self.decisions = list(decisions)
+        self.calls = []
+
+    async def reply(self, history, heard, ctx):
+        self.calls.append({"history": list(history), "heard": heard, "ctx": ctx})
+        d = self.decisions.pop(0)
+        if isinstance(d, Exception):
+            raise d
+        return d
+
+
+class FakeVision:
+    async def look(self, image, mime):
+        return Look(items=[Seen(priced("Sambar", 1), 0.8, "Dal", True)], brain="llm")
+
+
+def client(tmp_path, talker, vision=None):
+    s = Settings(plate_db=str(tmp_path / "t.db"), speech_url="", _env_file=None)
+    c = TestClient(create_app(s, talker=talker, vision=vision))
+    c.post("/api/profile", json={"goal": "keep", "weight_kg": 72}, headers=H)
+    return c
+
+
+def test_a_talk_run_by_the_llm(tmp_path):
+    roti = {"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6}
+    t = ScriptedTalker(
+        Decision("Namaste! Lunch mein kya khaya?"),
+        Decision("Theek hai, 2 roti. 240 calories. Aur kuch?", log=[priced("Roti", 2)]),
+        Decision("Done! Lunch mein 240 calories. Bye!", done=True),
+    )
+    c = client(tmp_path, t)
+    r = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()
+    assert r["say"] == "Namaste! Lunch mein kya khaya?"
+    sid = r["session_id"]
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "do roti"}, headers=H).json()
+    assert r["today"]["eaten"]["kcal"] == 240 and r["today"]["meals"][0]["brain"] == "llm"
+    r = c.post(f"/api/talk/{sid}/text", json={"text": "bas"}, headers=H).json()
+    assert r["done"]
+    last = t.calls[-1]
+    assert last["heard"] == "bas" and last["ctx"]["logged"] == "2 Roti" and last["ctx"]["left"] == 2150 - 240
+    assert [m["role"] for m in last["history"]] == ["assistant", "user", "assistant"]
+    assert roti["kcal"] == 240
+
+
+def test_llm_failure_falls_back_to_the_rules(tmp_path):
+    t = ScriptedTalker(httpx.ConnectError("down"), ValueError("bad json"))
+    c = client(tmp_path, t)
+    r = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()
+    assert r["say"] == "Namaste! Lunch mein kya khaya?"  # the fixed opening line
+    r = c.post(f"/api/talk/{r['session_id']}/text", json={"text": "2 roti aur dal"}, headers=H).json()
+    assert r["today"]["eaten"]["kcal"] == 420  # the rules parser logged it
+
+
+def test_greet_open_camera(tmp_path):
+    t = ScriptedTalker(Decision("Hi, I'm Plate."), Decision("Opening the camera.", done=True, open_camera=True))
+    c = client(tmp_path, t)
+    r = c.post("/api/talk/start", json={"mode": "greet"}, headers=H).json()
+    assert t.calls[0]["ctx"]["mode"] == "greet"
+    r = c.post(f"/api/talk/{r['session_id']}/text", json={"text": "photo"}, headers=H).json()
+    assert r["done"] and r["action"] == "photo"
+
+
+def test_photo_goes_to_the_llm_with_what_was_seen(tmp_path):
+    t = ScriptedTalker(Decision("I can see a bowl of sambar. Is it sambar or dal?"))
+    c = client(tmp_path, t, FakeVision())
+    r = c.post("/api/talk/photo", content=b"jpeg", headers=H | {"Content-Type": "image/jpeg"}).json()
+    ctx = t.calls[0]["ctx"]
+    assert ctx["mode"] == "photo" and json.loads(ctx["seen"])[0] == {
+        "name": "Sambar", "qty": 1, "unit": "bowl", "sure": 0.8, "maybe": "Dal", "amount_sure": True,
+    }  # fmt: skip
+    assert r["seen"][0]["name"] == "Sambar" and not r["done"]
+
+
+def test_talk_always_ends_after_max_turns(tmp_path):
+    t = ScriptedTalker(*[Decision("Aur kuch?") for _ in range(brain.MAX_TURNS + 1)])
+    c = client(tmp_path, t)
+    sid = c.post("/api/talk/start", json={"meal": "lunch"}, headers=H).json()["session_id"]
+    for _ in range(brain.MAX_TURNS - 1):
+        r = c.post(f"/api/talk/{sid}/text", json={"text": "hmm"}, headers=H).json()
+    assert r["done"]
+
+
+def test_llm_talker_sends_history_and_reads_json():
+    seen = {}
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen["messages"] = body["messages"]
+        content = json.dumps({"say": "Got it: 2 roti.", "log": [{"name": "Roti", "qty": 2, "kcal": 240}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    import asyncio
+
+    s = Settings(plate_brain="llm", llm_api_key="test", _env_file=None)
+    talker = brain.LLMTalker(s, transport=httpx.MockTransport(fake))
+    ctx = {"mode": "meal", "meal": "lunch", "lang": "hinglish", "left": 2000}
+    d = asyncio.run(talker.reply([{"role": "assistant", "content": "Lunch mein kya khaya?"}], "", ctx))
+    assert seen["messages"][0]["role"] == "system" and seen["messages"][-1]["content"] == "(silence)"
+    assert d.log[0]["kcal"] == 240

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     plate_brain: str = "simulated"  # simulated (free, rules) | llm (paid, OpenRouter)
     llm_api_key: SecretStr | None = None
     llm_base_url: str = "https://openrouter.ai/api/v1"
-    llm_model: str = "anthropic/claude-haiku-5.5"
+    llm_model: str = "openai/gpt-6-luna"  # understands what you said and decides the reply (app/brain.py)
     llm_timeout_s: float = 20.0
 
     # The photo brain. off (free): the voice asks what's on the plate. llm (paid): a vision model guesses first.

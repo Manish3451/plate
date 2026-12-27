@@ -1,0 +1,163 @@
+"""The talking brain: an LLM understands what you said and decides what Plate says next, every turn.
+
+    what you said ─┐
+    the talk so far├─► one LLM call ─► {"say": "...", "log": [foods to save now], "done", "open_camera", "meal"}
+    meal, kcal left│                         │
+    photo's guess ─┘                         ▼
+                              the server checks the numbers, saves the foods, speaks "say"
+
+The LLM decides; the server keeps it honest:
+  - known foods are priced from our table (foods.py), so a roti is always 120 kcal, whoever logs it
+  - nonsense is dropped (negative or huge calories, more than 8 foods at once)
+  - a talk always ends after MAX_TURNS, whatever the LLM says
+If the LLM fails (no key, timeout, bad JSON), main.py falls back to the old fixed rules (talk.py), so Plate
+never goes silent.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import httpx
+
+from app.config import Settings
+from app.foods import FOODS
+from app.photo import priced
+
+MAX_TURNS = 10
+MEALS = ("breakfast", "lunch", "dinner", "snack")
+
+LANGUAGE_RULES = {
+    "hinglish": "Speak Roman-script Hinglish, the way Indians text: Hindi in English letters mixed with English "
+    "('Theek hai, 2 roti aur dal. Aur kuch?'). Never use Devanagari: a voice reads your words aloud.",
+    "en": "Speak simple, warm Indian English.",
+    "te": "Speak Telugu in Telugu script (a Telugu voice reads it aloud). Food names may stay in English.",
+}
+
+PROMPT = """You are Plate, a friendly voice assistant that logs what people eat. Everything you say is read aloud.
+
+How to talk:
+- {language}
+- One or two short sentences. No lists, emojis, markdown or numbers with decimals. Ask one question at a time.
+- The person's words come from speech recognition and can be wrong ("bus" often means "bas" = enough). Hindi words
+  may arrive in Devanagari. "(silence)" means they said nothing: ask again briefly; after 2 silences in a row, end.
+
+How to log food:
+- When the person names foods, log them in "log" right away. If no amount is said, assume one typical Indian home
+  serving. Ask about the amount only if it was not said AND it changes calories a lot (rice, biryani, sweets).
+- Use these names, units and calories per 1 unit whenever the food fits: {table}
+  For other foods, estimate typical Indian home-cooked numbers.
+- Never log a food twice (already logged in this talk: {logged}). Never log what they didn't say or the photo
+  didn't show.
+- After logging, say what you added and its calories, then ask if there's anything else.
+- When they say they are done ("bas", "that's it", "nothing", "no"), set done=true and close with this meal's
+  calories and how many calories are left today. Calories left today before this turn: {left}.
+
+Situation: {situation}
+
+Reply with ONLY this JSON:
+{{"say": "...", "log": [{{"name": "Roti", "qty": 2, "unit": "piece", "kcal": 240, "protein_g": 6}}],
+  "done": false, "open_camera": false, "meal": null}}
+"meal": set only if the person names a different meal ("this was my dinner"), else null."""
+
+SITUATIONS = {
+    "meal": "You are asking about their {meal}. Turn {turn} of the talk.",
+    "greet": "They just opened the app. On your first line, introduce yourself as Plate, an AI that keeps track of "
+    "their food, and offer two ways: tell you what they ate, or show a photo of their plate. If they want to show "
+    "a photo, say you're opening the camera and set open_camera=true and done=true. Otherwise log what they say "
+    "for their {meal}.",
+    "photo": "They just took a photo of their {meal}. A vision model saw: {seen}. Each food has 'sure' (0 to 1) "
+    "and maybe a look-alike. If a food is unsure (sure below 0.9) or is easy to mix up (sambar/dal, upma/pongal/"
+    "rice, roti/paratha, chole/rajma, curd/raita), ask ONE short question to confirm it before logging it. If "
+    "amount_sure is false, ask about the amount. Log the foods you are sure of. Ask at most 3 questions in all.",
+    "photo_bad": "They took a photo but no food could be seen clearly ({problem}). Ask them to take another "
+    "photo or just tell you what they ate. Set open_camera=true and done=true only if they want another photo.",
+}
+
+
+@dataclass
+class Decision:
+    say: str
+    log: list[dict[str, Any]] = field(default_factory=list)  # priced items to save now
+    done: bool = False
+    open_camera: bool = False
+    meal: str | None = None
+
+
+class Talker(Protocol):
+    async def reply(self, history: list[dict[str, str]], heard: str | None, ctx: dict[str, Any]) -> Decision: ...
+
+
+def system_prompt(ctx: dict[str, Any]) -> str:
+    table = "; ".join(f"{f.name} {f.unit} {f.kcal:g} kcal {f.protein_g:g} g protein" for f in FOODS)
+    situation = SITUATIONS[ctx["mode"]].format(
+        meal=ctx["meal"], turn=ctx.get("turn", 1), seen=ctx.get("seen", "[]"), problem=ctx.get("problem", "")
+    )
+    return PROMPT.format(
+        language=LANGUAGE_RULES.get(ctx["lang"], LANGUAGE_RULES["en"]),
+        table=table,
+        logged=ctx.get("logged") or "nothing yet",
+        left=f"{ctx['left']:,}",
+        situation=situation,
+    )
+
+
+def read_decision(data: dict[str, Any]) -> Decision:
+    """The LLM's JSON → a checked Decision."""
+    say = str(data.get("say") or "").strip()[:400]
+    if not say:
+        raise ValueError("empty reply")
+    log = []
+    for i in (data.get("log") or [])[:8]:
+        try:
+            qty = float(i.get("qty", 1))
+            kcal = float(i.get("kcal", 0))
+            if not str(i.get("name", "")).strip() or not 0 < qty <= 20 or not 0 <= kcal <= 3000:
+                continue
+            log.append(priced(str(i["name"]), qty, kcal, float(i.get("protein_g", 0))))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+    meal = data.get("meal") if data.get("meal") in MEALS else None
+    return Decision(say, log, bool(data.get("done")), bool(data.get("open_camera")), meal)
+
+
+class LLMTalker:
+    """Paid: one OpenRouter call per turn (a fraction of a cent)."""
+
+    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
+        key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
+        self.model = settings.llm_model
+        self.http = httpx.AsyncClient(
+            base_url=settings.llm_base_url,
+            timeout=settings.llm_timeout_s,
+            transport=transport,
+            headers={"Authorization": f"Bearer {key}", "X-Title": "Plate"},
+        )
+
+    async def reply(self, history: list[dict[str, str]], heard: str | None, ctx: dict[str, Any]) -> Decision:
+        messages = [{"role": "system", "content": system_prompt(ctx)}, *history[-16:]]
+        if heard is not None:
+            messages.append({"role": "user", "content": heard.strip() or "(silence)"})
+        else:
+            messages.append({"role": "user", "content": "(the talk starts: say your first line)"})
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+            "max_tokens": 400,
+            "temperature": 0.3,
+            "reasoning": {"enabled": False},  # thinking would add seconds to every spoken turn
+        }
+        r = await self.http.post("/chat/completions", json=body)
+        if r.status_code == 400:  # some models refuse the "no thinking" switch
+            body.pop("reasoning")
+            r = await self.http.post("/chat/completions", json=body)
+        r.raise_for_status()
+        raw = r.json()["choices"][0]["message"]["content"] or ""
+        return read_decision(json.loads(raw[raw.find("{") : raw.rfind("}") + 1]))
+
+
+def make_talker(settings: Settings) -> Talker | None:
+    return LLMTalker(settings) if settings.use_llm else None

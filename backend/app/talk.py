@@ -58,6 +58,9 @@ class TalkSession:
     action: str | None = None  # "photo": the app should open the camera now
     pending: list[dict[str, Any]] = field(default_factory=list)  # foods seen in a photo, not logged yet
     questions: list[dict[str, Any]] = field(default_factory=list)  # what to ask about them (app/photo.py)
+    history: list[dict[str, str]] = field(default_factory=list)  # the talk so far, for the LLM brain
+    photo_seen: str = ""  # what the photo showed, for the LLM brain (JSON)
+    problem: str = ""  # why a photo couldn't be read
     created: float = field(default_factory=time.monotonic)
 
 

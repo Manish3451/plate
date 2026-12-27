@@ -15,6 +15,7 @@ Who is calling? For now each phone makes up a random id and sends it as the X-Us
 from __future__ import annotations
 
 import base64
+import json
 import mimetypes
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,10 +27,10 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from app import languages, photo
+from app import brain, languages, photo
 from app.config import Settings, get_settings
 from app.jobs import run_reminders
-from app.parser import Parser, make_parser, meal_by_clock, named_meal
+from app.parser import Parser, make_parser, meal_by_clock, named_meal, total
 from app.push import PushOff, make_sender
 from app.reminders import TITLES, Reminder, parse_hhmm
 from app.reply import reply_line
@@ -56,6 +57,7 @@ def create_app(
     parser: Parser | None = None,
     speech: Speech | None = None,
     vision: photo.Vision | None = None,
+    talker: brain.Talker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Plate", version="0.1.0")
@@ -63,6 +65,7 @@ def create_app(
     app.state.parser = parser or make_parser(settings)
     app.state.speech = speech or Speech(settings)
     app.state.vision = vision or photo.make_vision(settings)
+    app.state.talker = talker or brain.make_talker(settings)  # None: the fixed rules in talk.py
     app.state.settings = settings
     app.state.talks = Sessions()
     _routes(app)
@@ -173,9 +176,46 @@ def _routes(app: FastAPI) -> None:
     def talk_reply(s: TalkSession, say: str, audio: str | None, **extra) -> dict:
         return {"say": say, "audio": audio, "done": s.done, "action": s.action} | extra
 
+    async def brain_step(request: Request, uid: str, s: TalkSession, heard: str | None) -> str:
+        """One LLM turn (app/brain.py): it decides what to say and what to log; we check and save."""
+        st = store(request)
+        profile = profile_or_404(st, uid)
+        logged = ", ".join(f"{i['qty']:g} {i['name']}" for m in s.logged for i in m["items"])
+        ctx = {
+            "mode": s.mode,
+            "meal": s.meal,
+            "lang": s.lang,
+            "left": today(st, uid, profile)["left_kcal"],
+            "turn": s.turns + 1,
+            "logged": logged,
+            "seen": s.photo_seen,
+            "problem": s.problem,
+        }
+        d = await request.app.state.talker.reply(s.history, heard, ctx)
+        if heard is not None:
+            s.history.append({"role": "user", "content": heard.strip() or "(silence)"})
+        s.history.append({"role": "assistant", "content": d.say})
+        s.turns += 1
+        s.meal = d.meal or s.meal
+        if d.log:
+            parsed = {"meal": s.meal, "items": d.log, **total(d.log), "brain": "llm"}
+            st.add_meal(uid, local_now(profile).date().isoformat(), parsed, heard or "photo")
+            s.logged.append(parsed)
+            s.logged_kcal += parsed["kcal"]
+        s.action = "photo" if d.open_camera else None
+        s.done = d.done or bool(s.action) or s.turns >= brain.MAX_TURNS
+        return d.say
+
     async def talk_turn(request: Request, uid: str, s: TalkSession, heard: str) -> dict:
         st = store(request)
         profile = profile_or_404(st, uid)
+        if request.app.state.talker and not s.questions:
+            try:
+                say = await brain_step(request, uid, s, heard)
+                t = today(st, uid, profile)
+                return talk_reply(s, say, await voice_b64(request, say, s.lang), heard=heard, today=t)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                pass  # the LLM failed: the fixed rules below answer this turn
         if s.questions:  # answering "is this sambar or dal?" about a photo
             say = answer_photo_question(s, heard)
             if say is None:  # no questions left: log what the photo showed
@@ -209,6 +249,11 @@ def _routes(app: FastAPI) -> None:
         lang = profile.get("lang") or languages.DEFAULT
         s = request.app.state.talks.new(uid, body.meal or meal_by_clock(local_now(profile)), lang, body.mode)
         say = greeting_line(lang) if body.mode == "greet" else opening_line(s.meal, lang)
+        if request.app.state.talker:
+            try:
+                say = await brain_step(request, uid, s, None)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                pass  # keep the fixed opening line
         return talk_reply(s, say, await voice_b64(request, say, lang), session_id=s.id)
 
     @app.post("/api/talk/photo")
@@ -231,8 +276,26 @@ def _routes(app: FastAPI) -> None:
             look = await request.app.state.vision.look(image, mime)
         except (httpx.HTTPError, ValueError, KeyError):
             look = photo.Look(brain="failed")  # the brain failed: fall back to asking, never to an error screen
+        seen = [{"name": x.item["name"], "qty": x.item["qty"], "unit": x.item["unit"]} for x in look.items]
+        if request.app.state.talker and look.brain != "none":
+            s.mode = "photo" if look.ok else "photo_bad"
+            s.problem = look.problem or ""
+            s.photo_seen = json.dumps(
+                [
+                    {"name": x.item["name"], "qty": x.item["qty"], "unit": x.item["unit"], "sure": x.sure,
+                     "maybe": x.maybe, "amount_sure": x.amount_sure}
+                    for x in look.items
+                ]
+            )  # fmt: skip
+            try:
+                say = await brain_step(request, uid, s, None)
+                t = today(st, uid, profile) if s.logged else None
+                return talk_reply(
+                    s, say, await voice_b64(request, say, lang), session_id=s.id, seen=seen, brain=look.brain, today=t
+                )
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                s.mode, s.history, s.turns = "meal", [], 0  # fall back to the fixed photo questions below
         say = photo_opening(s, look)
-        seen = [{"name": i["name"], "qty": i["qty"], "unit": i["unit"]} for i in s.pending]  # labels on the photo
         t = None
         if s.pending and not s.questions:  # sure of everything: log it now ("Got it: rice, dal. 380 calories…")
             st.add_meal(uid, local_now(profile).date().isoformat(), photo_meal(s), "photo")
