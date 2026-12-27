@@ -383,3 +383,19 @@ def test_read_decision_camera():
 def test_camera_say_drops_number_placeholders():
     assert brain.camera_say("Theek hai, 2 balls add kar diye, {ADDED} calories. Aur kuch?", "Okay.") == "Aur kuch?"
     assert brain.camera_say("{ADDED} calories.", "Okay.") == "Okay."
+
+
+def test_plain_text_reply_gets_one_json_retry():
+    replies = iter(["Theek hai, baad mein baat karte hain.", json.dumps({"say": "Theek hai.", "done": True})])
+    calls = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content)["messages"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
+
+    import asyncio
+
+    s = Settings(plate_brain="llm", llm_api_key="test", _env_file=None)
+    talker = brain.LLMTalker(s, transport=httpx.MockTransport(fake))
+    d = asyncio.run(talker.reply([], "", {"mode": "meal", "meal": "lunch", "lang": "hinglish", "left": 2000}))
+    assert d.done and len(calls) == 2 and "JSON" in calls[1][-1]["content"]

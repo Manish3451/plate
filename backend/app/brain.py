@@ -249,7 +249,15 @@ class LLMTalker:
             r = await self.http.post("/chat/completions", json=body)
         r.raise_for_status()
         raw = r.json()["choices"][0]["message"]["content"] or ""
-        return read_decision(json.loads(raw[raw.find("{") : raw.rfind("}") + 1]))
+        try:
+            return read_decision(json.loads(raw[raw.find("{") : raw.rfind("}") + 1]))
+        except json.JSONDecodeError:  # Haiku sometimes answers in plain text (seen live): ask once more for JSON
+            body["messages"] = [*messages, {"role": "assistant", "content": raw},
+                                {"role": "user", "content": "Reply again as the JSON object only."}]  # fmt: skip
+            r = await self.http.post("/chat/completions", json=body)
+            r.raise_for_status()
+            raw = r.json()["choices"][0]["message"]["content"] or ""
+            return read_decision(json.loads(raw[raw.find("{") : raw.rfind("}") + 1]))
 
 
 def make_talker(settings: Settings) -> Talker | None:

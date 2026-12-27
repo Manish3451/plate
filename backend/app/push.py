@@ -13,7 +13,7 @@ import base64
 import json
 import logging
 
-from pywebpush import WebPushException, webpush
+from pywebpush import webpush
 
 from app.config import Settings
 from app.reminders import Reminder
@@ -42,8 +42,8 @@ def make_sender(settings: Settings):
                 ttl=30 * 60,  # if the phone is off, still deliver within 30 min; after that the reminder is stale
             )
             return True
-        except WebPushException as e:
-            log.warning("push failed for %s: %s", r.user_id, e)
+        except Exception as e:  # noqa: BLE001 (WebPushException, or a bad key/subject: one person must not stop the rest)
+            log.warning("push failed for %s: %r", r.user_id, e)
             return False
 
     return send

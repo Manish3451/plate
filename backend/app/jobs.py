@@ -25,6 +25,6 @@ def run_reminders(store: Store, now_utc: datetime, send: Sender) -> list[Reminde
     for r in due:
         profile = store.get_profile(r.user_id)
         if profile and profile["push"]:  # no subscription = they never tapped "Allow reminders"
-            send(profile["push"], r)
-            sent.append(r)
+            if send(profile["push"], r) is not False:  # False = this push failed (logged); the others still go
+                sent.append(r)
     return sent

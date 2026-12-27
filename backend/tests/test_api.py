@@ -137,3 +137,23 @@ def test_vapid_keys_have_the_right_size():
 
 def test_unknown_api_path_is_404_not_the_app(client):
     assert client.get("/api/nope").status_code == 404
+
+
+def test_push_subjects_are_ones_the_push_library_accepts():
+    from py_vapid import _check_sub
+
+    from app.config import Settings
+
+    assert _check_sub(Settings(_env_file=None).vapid_subject)
+    assert _check_sub("https://manishmandal192--plate.us-east.modal.run")  # the one modal_app.py sets
+    assert not _check_sub("https://example.com/plate")  # a path is refused: this stopped every reminder
+
+
+def test_one_failed_push_does_not_stop_the_others(client):
+    from app.config import Settings
+    from app.push import make_sender
+    from app.reminders import Reminder
+
+    s = Settings(_env_file=None, vapid_public_key="x", vapid_private_key="not-a-real-key")
+    send = make_sender(s)
+    assert send({"endpoint": "https://push.example/1", "keys": {}}, Reminder("u1", "lunch", "Lunch?")) is False

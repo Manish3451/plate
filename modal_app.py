@@ -36,7 +36,16 @@ image = (
         "cd /app && uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt"
         " && uv pip install --system -r requirements.txt"
     )
-    .env({"SPEECH_URL": SPEECH_URL, "PLATE_DB": DB, "PLATE_BRAIN": "llm", "PLATE_VISION": "llm", "PYTHONUNBUFFERED": "1"})
+    .env(
+        {
+            "SPEECH_URL": SPEECH_URL,
+            "PLATE_DB": DB,
+            "PLATE_BRAIN": "llm",
+            "PLATE_VISION": "llm",
+            "PYTHONUNBUFFERED": "1",
+            "VAPID_SUBJECT": "https://manishmandal192--plate.us-east.modal.run",  # no path: the push library refuses one
+        }
+    )
     .add_local_dir(HERE / "backend" / "app", "/app/app", ignore=["__pycache__"])
     .add_local_dir(HERE / "backend" / "static", "/app/static")
 )

@@ -31,7 +31,9 @@ class Settings(BaseSettings):
     # Web Push (meal reminders). Make them with scripts/make_vapid_keys.py. The private key stays secret.
     vapid_public_key: str = ""
     vapid_private_key: SecretStr | None = None
-    vapid_subject: str = "https://example.com/plate"  # who sends the pushes: set your own site or mailto: address
+    # Who sends the pushes: "https://<domain>" with NO path, or "mailto:<address>". A path ("…/plate") is refused
+    # by the push library, and that silently stopped every reminder until 2026-12-27.
+    vapid_subject: str = "https://localhost"
 
     # The reminder job's endpoint is protected by this shared secret (the scheduler sends it).
     cron_secret: SecretStr | None = None
